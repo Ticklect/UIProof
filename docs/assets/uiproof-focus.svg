@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 410" width="1200" height="410" role="img" aria-labelledby="title desc">
+  <title id="title">Where focus goes after pressing Tab on Save</title>
+  <desc id="desc">Before the fix, focus jumps behind an open dialog to Account. After the fix it wraps to Cancel inside the dialog.</desc>
+  <rect width="1200" height="410" rx="22" fill="#091125"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+  <g transform="translate(42 0)">
+    <text x="0" y="52" font-size="26" font-weight="bold" fill="#ff9989">Before</text>
+    <text x="100" y="52" fill="white" font-size="25">Tab escapes the dialog</text>
+    <rect y="79" width="532" height="248" rx="15" fill="#172541" stroke="#354567" stroke-width="2"/>
+    <path d="M28 111h77m17 0h40M28 149h165m-165 30h102m-102 30h70" stroke="#43567a" stroke-width="11" stroke-linecap="round"/>
+    <rect x="374" y="96" width="128" height="40" rx="9" fill="#2c416a"/>
+    <text x="438" y="123" text-anchor="middle" fill="#eef4ff" font-size="21">Account</text>
+    <rect x="104" y="153" width="328" height="147" rx="14" fill="#f2f6ff"/>
+    <text x="129" y="197" font-weight="bold" fill="#13254b" font-size="24">Save changes?</text>
+    <rect x="130" y="227" width="122" height="46" rx="8" fill="#d6e2f8"/>
+    <rect x="285" y="227" width="116" height="46" rx="8" fill="#2756d6"/>
+    <g font-size="21" text-anchor="middle"><text x="191" y="257" fill="#162c52">Cancel</text><text x="343" y="257" fill="white">Save</text></g>
+    <g fill="none" stroke="#ff806c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="367" y="89" width="142" height="54" rx="13"/>
+      <path d="M410 250h50q17 0 17-17v-78" stroke-dasharray="6 8"/><path d="m468 162 9-9 9 9"/>
+    </g>
+    <text x="266" y="373" text-anchor="middle" font-size="23" fill="#c8d7f4">Save → Account</text>
+  </g>
+  <g transform="translate(626 0)">
+    <text x="0" y="52" font-size="26" font-weight="bold" fill="#67edc0">After</text>
+    <text x="76" y="52" fill="white" font-size="25">Tab stays in the dialog</text>
+    <rect y="79" width="532" height="248" rx="15" fill="#172541" stroke="#354567" stroke-width="2"/>
+    <path d="M28 111h77m17 0h40M28 149h165m-165 30h102m-102 30h70" stroke="#43567a" stroke-width="11" stroke-linecap="round"/>
+    <rect x="374" y="96" width="128" height="40" rx="9" fill="#2c416a"/>
+    <text x="438" y="123" text-anchor="middle" fill="#eef4ff" font-size="21">Account</text>
+    <rect x="104" y="153" width="328" height="147" rx="14" fill="#f2f6ff"/>
+    <text x="129" y="197" font-weight="bold" fill="#13254b" font-size="24">Save changes?</text>
+    <rect x="130" y="227" width="122" height="46" rx="8" fill="#d6e2f8"/>
+    <rect x="285" y="227" width="116" height="46" rx="8" fill="#2756d6"/>
+    <g font-size="21" text-anchor="middle"><text x="191" y="257" fill="#162c52">Cancel</text><text x="343" y="257" fill="white">Save</text></g>
+    <g fill="none" stroke="#00a579" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="123" y="220" width="136" height="60" rx="13"/>
+      <path d="M343 281v14q0 16-16 16H207q-16 0-16-16v-5" stroke-dasharray="6 8"/><path d="m182 297 9-9 9 9"/>
+    </g>
+    <text x="266" y="373" text-anchor="middle" font-size="23" fill="#c8d7f4">Save → Cancel</text>
+  </g>
+  </g>
+</svg>

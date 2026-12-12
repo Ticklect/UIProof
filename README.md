@@ -1,40 +1,40 @@
-![UIProof — UI debugging for coding agents. Scan with MCP, fix in code, verify the repair.](docs/assets/uiproof-hero.svg)
+![UIProof — UI testing for coding agents. Keyboard and TV remote checks via MCP.](docs/assets/uiproof-hero.svg)
 
 # UIProof
 
-<p align="center">
-  <a href="https://github.com/Ticklect/UIProof/actions/workflows/ci.yml"><img alt="UIProof CI" src="https://github.com/Ticklect/UIProof/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="AGPL-3.0-only Licence" src="https://img.shields.io/badge/licence-AGPL--3.0--only-36A3FF"></a>
-  <a href="package.json"><img alt="Development checkout Node 22.13+ or 24" src="https://img.shields.io/badge/dev%20Node-22.13%2B%20%7C%2024-42E8E0"></a>
-</p>
+**Give your coding agent a way to test your running app.** UIProof presses keys in Chromium, records where focus goes, and shows your agent how to reproduce a bug. Your agent edits the code. For supported keyboard bugs, UIProof can replay the original steps to check the repair.
 
-**Local MCP tools for finding UI bugs and verifying your coding agent’s fixes.**
+[Connect your agent](#connect-your-coding-agent) · [Try the demo](#try-the-packaged-demo) · [Use the CLI](#source-checkout) · [MCP reference](docs/mcp-server.md)
 
-UIProof gives Codex, Claude Code, and other MCP-capable agents an independent
-view of a running web app. It explores keyboard navigation, returns
-evidence-backed findings, and retests supported failures after your agent
-changes the source. UIProof runs the scanner and stores its evidence on your
-machine.
+## Watch a TV remote bug get fixed
 
-This project was previously called TVDoctor. The CLI now includes `uiproof` and
-`uiproof-mcp`. Existing `tvdoctor` and `tvdoctor-mcp` commands, MCP server ID,
-and `tvdoctor_*` tool names remain compatible. For the original Windows ZIP,
-follow the [v0.1.0 instructions](packaging/windows/INSTALL.md#legacy-windows-download).
+[![Play the 46-second UIProof demo. A TV remote sits beside Luma’s movie row, with Red Horizon selected.](docs/assets/luma-demo.jpg)](https://ticklect.github.io/UIProof/UIProof-Remote.mp4)
 
-[See a real dashboard scan and the false positive it exposed](docs/dashboard-demo.md)
+**[Watch the 46-second demo](https://ticklect.github.io/UIProof/UIProof-Remote.mp4)** · [Download the MP4](https://raw.githubusercontent.com/Ticklect/UIProof/media/UIProof-Remote.mp4)
+
+In this scripted example, pressing **Right** leaves the first movie selected. Astra asks UIProof to repeat the input, spots the wrong index in the key handler, and changes it. A second check shows the selection moving to the next movie and back.
+
+That last step is a remote navigation recheck. The independent `FIXED` verdict currently covers a narrower set of keyboard bugs in dialogs.
 
 ## Connect your coding agent
 
-From the UIProof source checkout, use Node 22.13+ or 24. Install dependencies,
-build the packages, and install the matching Chromium runtime.
+UIProof runs locally. Your agent talks to it through the Model Context Protocol (MCP). You need **Node.js 22.13+ on the 22.x line or Node.js 24**, npm, and a web app you have permission to test.
+
+### 1. Install UIProof
+
+UIProof is not published to npm yet. Clone the repository, build the tools, and install the matching version of Chromium.
 
 ```sh
+git clone https://github.com/Ticklect/UIProof.git
+cd UIProof
 npm ci
 npm run build:packages
 npm run uiproof -- setup
 ```
 
-From the same directory, register the server with the agent you use.
+### 2. Connect one client
+
+Run **one** of these commands from the UIProof folder. Keep that folder in place so your agent can start the server next time.
 
 **Codex**
 
@@ -48,135 +48,139 @@ codex mcp add uiproof -- node "$PWD/packages/cli/dist/mcp-bin.js"
 claude mcp add --scope user --transport stdio uiproof -- node "$PWD/packages/cli/dist/mcp-bin.js"
 ```
 
-Open a new agent session in the project you want to test, start its local
-development server, and give the agent its URL. Replace the example address
-with your own.
+[Cursor, VS Code, Windows and other MCP clients](docs/mcp-server.md#coding-agent-clients-source-checkout)
 
-> I authorize testing my local app at `http://127.0.0.1:5173/`. Use UIProof
-> to scan its keyboard navigation and inspect the evidence. Fix a confirmed
-> issue in the source, then verify the original finding if its rule is
-> supported. Report what was verified and what coverage remains untested.
+### 3. Give your agent a task
 
-If your client exposes MCP prompts, select `tvdoctor_repair_workflow` for the
-same guided workflow.
+Open a new agent session in **your app’s project**, start your app, and replace the URL below with its local address. Pick the prompt that matches how people use your app.
 
-1. **Scan.** The agent calls `tvdoctor_scan` with the authorized URL. Use
-   `input: "remote"` for TV D-pad navigation or keep the keyboard default.
-   Call `tvdoctor_findings` with the returned `scan_id` and `wait_ms: 15000`
-   to wait for evidence. Repeat the read while pending. For status alone,
-   use `tvdoctor_status`.
-2. **Read the evidence.** `tvdoctor_triage` prioritizes findings on a completed
-   single-page scan. `tvdoctor_findings` gives observed issues and coverage,
-   and `tvdoctor_issue_details` gives available reproduction steps.
-3. **Fix the code.** The agent uses the observations to locate the cause in
-   your project, edits the source, and reloads or restarts the app.
-4. **Verify the original.** The agent calls `tvdoctor_verify_fix` with the
-   original scan and issue IDs. A supported replay returns `FIXED`,
-   `REPRODUCED`, or `INCONCLUSIVE`. A fresh matching scan and `tvdoctor_compare`
-   provide a separate regression check.
+**TV remote**
 
-Keep the original MCP session open through verification. Scan IDs and their
-evidence belong to that session. See the [MCP setup and tool guide](docs/mcp-server.md)
-for Cursor, VS Code, other MCP clients, and additional scan modes.
+> I authorize testing my app at http://127.0.0.1:5173/. Use UIProof in remote mode to check whether I can move between cards with the D-pad. Show me the exact button sequence that gets stuck. Fix a confirmed bug, repeat those inputs, and tell me what changed and what remains untested.
 
-## Test your app from the command line
+**Keyboard**
 
-After setup, run the command that matches your target. Replace the example URL
-or APK path with an app you have permission to test.
+> I authorize testing my app at http://127.0.0.1:5173/. Use UIProof to check Tab and Shift+Tab navigation. Show me where focus goes wrong. Fix one confirmed issue in the source, then replay the original finding if supported. Report the verdict and any gaps in coverage.
 
-```sh
-npm run uiproof -- doctor
-npm run uiproof -- scan http://127.0.0.1:5173/ --input keyboard --mode quick
-npm run uiproof -- test http://127.0.0.1:5173/ --mode quick
-npm run uiproof -- test --apk ./app.apk --mode quick
-```
+Keep the session open through verification. The original scan IDs and evidence belong to that session.
 
-The keyboard scan checks Tab and Shift+Tab. Both `test` commands exercise
-TV remote navigation. The APK command installs the app on the only online
-authorized Android device. Use `--device SERIAL` to pick a specific test device.
-On first use, enable TVDoctor Observer in Android Accessibility settings when
-prompted, then repeat the command. See [Android setup](docs/drivers/android.md).
+<details>
+<summary>Which MCP tools does the agent call?</summary>
 
-Open the HTML report printed by the CLI. A partial run leaves work untested.
-For Android, check the coverage ledger for actions reserved for manual review
-even when automated navigation completes.
+1. Start `tvdoctor_scan` with the authorized URL. Keyboard is the default. Set `input: "remote"` for a TV web app.
+2. Pass the returned `scan_id` and `wait_ms: 15000` to `tvdoctor_findings`. Repeat while pending. For a completed single-page scan, use `tvdoctor_triage` to prioritize issues.
+3. Use `tvdoctor_issue_details` to inspect the steps and replay support. The agent edits your project and reloads the app.
+4. For an eligible finding, call `tvdoctor_verify_fix` with the original scan and issue IDs. Use `tvdoctor_compare` for a separate regression check across compatible completed scans.
+
+Clients that support MCP prompts can use `tvdoctor_repair_workflow`. UIProof was previously called TVDoctor. The existing `tvdoctor_*` names, server ID, `tvdoctor` and `tvdoctor-mcp` launchers still work.
+
+</details>
 
 ## Current scope
 
-UIProof's local MCP server supports browser keyboard and D-pad scans, bounded site
-discovery, responsive review, and evidence-backed findings.
-Web and MCP support are Experimental. Independent fix verification covers eligible
-original modal-focus failures, including focus escape, Tab focus loss, and
-failure to move focus into a newly opened modal.
+| What you want to check | How to run it | What you get |
+| --- | --- | --- |
+| Keyboard navigation | MCP or CLI | Tab and Shift+Tab paths, focus failures and reproduction steps |
+| TV remote navigation on a website | MCP or CLI | D-pad paths and controls the scan could or could not reach |
+| Responsive layout | MCP or CLI | Possible overlaps and blocked controls for review |
+| Android TV app | CLI with ADB | Device navigation evidence and actions left for manual review |
 
-- **VERIFIED** means the original scan captured deterministic failure evidence.
-  A supported original finding must replay as **FIXED** to verify a repair.
-- **REVIEW** means a result needs further investigation, such as a layout
-  heuristic or an observed JavaScript exception.
-- **UNTESTED** means the required coverage or evidence was unavailable.
-  Report the termination reason and remaining work for partial scans.
+### What counts as a fix?
 
-Compare only compatible completed scans. A missing finding in a follow-up scan
-does not prove the repair. [MCP tool guide](docs/mcp-server.md) ·
-[Known limitations](docs/limitations.md)
+Imagine a **Save changes?** dialog. You press Tab on **Save** and land on **Account** behind the dialog. After the repair, Tab should wrap to **Cancel** inside it.
 
-## Run the same checks outside an agent
+![Illustration of the same Tab press before and after a repair. Focus moves from Save to Account before the fix and from Save to Cancel afterward.](docs/assets/uiproof-focus.svg)
 
-### Source checkout
+UIProof can independently retest eligible cases where keyboard focus escapes a dialog, disappears on Tab, or fails to enter a newly opened dialog.
 
-Use the CLI for scripts and CI, or open the local dashboard to inspect
-findings and evidence. Start an authorised local app first.
+| Result | What it tells you |
+| --- | --- |
+| `VERIFIED` | The original scan captured a reproducible failure. |
+| `FIXED` | Replay checked the original failure and confirmed the expected behavior. |
+| `REPRODUCED` | The same failure happened again. |
+| `INCONCLUSIVE` | Replay could not establish the outcome. |
+| `REVIEW` | A person or agent needs to inspect the evidence before changing code. |
+| `UNTESTED` | The scan lacked coverage or evidence for this check. |
 
-```sh
-npm run uiproof -- scan http://127.0.0.1:5173/ --input keyboard
-npm run uiproof -- ui
-```
+**A partial scan leaves work untested.** Check why it stopped and which paths remain. A finding disappearing from a later scan alone cannot prove a repair.
 
-[CLI and CI workflow](docs/cli-workflow.md) · [CLI command reference](packages/cli/README.md)
-
-### Windows release bundle
-
-UIProof is not published to npm yet. The
-[v0.1.0 Windows ZIP](https://github.com/Ticklect/tvdoctor-archive/releases/tag/v0.1.0)
-is an earlier TV-navigation preview. The MCP server requires the current source
-checkout.
+[Read a real dashboard scan](docs/dashboard-demo.md) where a hidden button triggered a false alarm and the scanner itself needed fixing.
 
 ## Try the packaged demo
 
-From the source checkout, run `npm run build` and
-`npm run uiproof -- setup`, then `npm run uiproof -- demo`. The bundled
-Northstar fixture reproduces its seeded Home `More info` focus failure
-(`remote.reachability`). The earlier packaged run recorded **6 actions, 1 state, 1 issue**.
-The current checkout used 7 actions in a local run. The replay returns
-`REPRODUCED`. This is controlled seeded evidence, not a measure of production accuracy.
-[Sample report](docs/sample-report.md) · [Demo details](docs/demo.md)
+You can try UIProof without connecting an agent or supplying your own app. After installation, run these commands from the UIProof folder.
+
+```sh
+npm run build
+npm run uiproof -- demo
+```
+
+The bundled Northstar TV app deliberately makes **More info** unreachable from **Home**. Look for `remote.reachability` and a replay result of `REPRODUCED`. That means the demo worked.
+
+[Sample report](docs/sample-report.md) · [Demo walkthrough](docs/demo.md)
+
+<details>
+<summary>Why might the action count differ?</summary>
+
+An earlier packaged run recorded 6 actions, 1 state and 1 issue. A later local run used 7 actions. This is controlled seeded evidence and is not a measure of production accuracy.
+
+</details>
+
+## Run without an agent
+
+### Source checkout
+
+Choose a command from the UIProof folder. Substitute your authorized app’s URL and open the report path printed by the CLI.
+
+```sh
+# Check keyboard navigation
+npm run uiproof -- scan http://127.0.0.1:5173/ --input keyboard --mode quick
+
+# Check TV remote navigation
+npm run uiproof -- test http://127.0.0.1:5173/ --mode quick
+
+# Open the local dashboard
+npm run uiproof -- ui
+```
+
+If Chromium fails to start, run `npm run uiproof -- doctor`.
+
+<details>
+<summary>Test an Android TV APK</summary>
+
+Connect an authorized test device with ADB. The command installs the APK on the only online authorized device. Add `--device SERIAL` to choose one explicitly.
+
+```sh
+npm run uiproof -- test --apk ./app.apk --mode quick
+```
+
+When prompted, enable **TVDoctor Observer** in Android Accessibility settings and repeat the command. Check the coverage ledger for manual steps. [Android setup](docs/drivers/android.md)
+
+</details>
+
+### Windows release bundle
+
+The [archived v0.1.0 ZIP](https://github.com/Ticklect/tvdoctor-archive/releases/tag/v0.1.0) is an earlier TV preview. Use the source installation above for MCP support.
 
 ## Experimental boundaries
 
-TV remote and D-pad navigation remain available through the shared engine.
-Android TV is Experimental. Check the driver guides for setup and the current
-physical-device evidence. [TV navigation examples](docs/examples.md) ·
-[Android TV driver](docs/drivers/android.md)
+Web and MCP support are Experimental. Android TV support is Experimental. A browser D-pad run checks a web app in Chromium. Physical devices can behave differently. [Known limitations](docs/limitations.md)
 
-UIProof keeps evidence on the local machine. Treat screenshots and visible
-app content as sensitive. Review report artifacts before sharing. The CLI
-provides `uiproof privacy`, `--no-screenshots`, and
-`--target-redaction origin`. Session video is opt-in with `--record-video`.
-[Privacy guide](docs/privacy.md)
+**Keep evidence private.** UIProof stores evidence locally. Your agent can receive the evidence it requests. Review report artifacts before sharing them. Use `--no-screenshots` to disable screenshots and `--target-redaction origin` to omit URL paths and queries. Video recording requires `--record-video`. Run `npm run uiproof -- privacy` for the full `uiproof privacy` output.
 
-## CLI exit codes
+<details>
+<summary>CLI exit codes for scripts and CI</summary>
 
 | Code | Meaning |
 | ---: | --- |
-| `0` | Completed under the requested failure policy. The seeded demo also uses `0` when its original issue reproduces. |
-| `1` | Findings failed policy, a standalone replay reproduced the issue, a baseline regressed, or a required environment is unavailable. |
-| `2` | Command usage is invalid. |
-| `3` | Result is partial or inconclusive. |
-| `4` | Execution failed before a trustworthy result was produced. |
+| `0` | Completed under the requested policy. The seeded demo also succeeds when its expected issue reproduces. |
+| `1` | Findings failed policy, a standalone replay reproduced an issue, a baseline regressed, or a required environment was unavailable. |
+| `2` | Command usage was invalid. |
+| `3` | The result was partial or inconclusive. |
+| `4` | Execution stopped before producing a trustworthy result. |
 
 A standalone replay that returns `REPRODUCED` exits `1`.
 
-## Contributing
+</details>
 
-[Contribution guide](CONTRIBUTING.md) · [Security policy](SECURITY.md) ·
-[AGPL-3.0-only licence](LICENSE)
+[CLI command reference](packages/cli/README.md) · [CI guide](docs/cli-workflow.md) · [Privacy](docs/privacy.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [AGPL-3.0-only](LICENSE)
