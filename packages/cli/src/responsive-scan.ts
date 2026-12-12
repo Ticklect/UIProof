@@ -146,6 +146,7 @@ interface LayoutObservation {
   readonly findingsTruncated: boolean;
   readonly geometryPairsChecked: number;
   readonly geometryPairsTruncated: boolean;
+  readonly motionRevision?: number;
   readonly sampledControlGeometry: readonly { readonly index: number; readonly bounds: NonNullable<ResponsiveFinding["bounds"]> }[];
   readonly offscreen: readonly {
     readonly index: number;
@@ -235,8 +236,34 @@ function token(...parts: readonly (string | number)[]): string {
   return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
 }
 
-async function observeLayout(page: Page, elementLimit: number, findingLimit: number): Promise<LayoutObservation> {
-  return await page.evaluate(({ elementLimit: maxElements, findingLimit: maxFindings, maxGeometryControls, maxGeometryPairs }) => {
+// A periodic animation can return to its starting bounds between observations.
+// Watch only the bounded control sample, stopping at the first change per gap.
+async function createMotionTracker(page: Page) {
+  return page.evaluateHandle(() => {
+    let frame = 0;
+    let revision = 0;
+    return (controls: readonly { element: Element; rect: DOMRect }[]) => {
+      cancelAnimationFrame(frame);
+      const check = (): void => {
+        for (const { element, rect } of controls) {
+          const next = element.getBoundingClientRect();
+          if (Math.abs(next.x - rect.x) > 2 || Math.abs(next.y - rect.y) > 2
+            || Math.abs(next.width - rect.width) > 2 || Math.abs(next.height - rect.height) > 2) {
+            revision += 1;
+            return;
+          }
+        }
+        frame = requestAnimationFrame(check);
+      };
+      if (controls.length > 0) frame = requestAnimationFrame(check);
+      return revision;
+    };
+  });
+}
+
+async function observeLayout(page: Page, elementLimit: number, findingLimit: number,
+  tracker?: Awaited<ReturnType<typeof createMotionTracker>>): Promise<LayoutObservation> {
+  return await page.evaluate(({ elementLimit: maxElements, findingLimit: maxFindings, maxGeometryControls, maxGeometryPairs, track }) => {
     const viewportWidth = window.innerWidth;
     const documentWidth = Math.max(
       document.documentElement?.scrollWidth ?? 0,
@@ -552,9 +579,10 @@ async function observeLayout(page: Page, elementLimit: number, findingLimit: num
     }
     return { viewportWidth, documentWidth, controlsInspected: inspected, controlsTruncated,
       findingsTruncated, geometryPairsChecked, geometryPairsTruncated,
+      ...(track ? { motionRevision: track(geometryCandidates) } : {}),
       sampledControlGeometry: geometryCandidates.map(({ index: controlIndex, bounds }) => ({ index: controlIndex, bounds })),
       offscreen, clipped, overlaps, obscured };
-  }, { elementLimit, findingLimit, maxGeometryControls: MAX_GEOMETRY_CONTROLS, maxGeometryPairs: MAX_GEOMETRY_PAIRS });
+  }, { elementLimit, findingLimit, maxGeometryControls: MAX_GEOMETRY_CONTROLS, maxGeometryPairs: MAX_GEOMETRY_PAIRS, track: tracker });
 }
 
 interface ScrollTarget {
@@ -915,25 +943,32 @@ export async function runResponsiveScan(
                 // frame. Confirm three compatible bounded observations rather
                 // than promoting one transient frame into a confident finding.
                 await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
-                const samples: LayoutObservation[] = [await observeLayout(page, elementLimit, findingLimit)];
-                measurementSamples = 1;
-                for (const delay of [90, 140, 110]) {
-                  if (request.signal?.aborted || deadline - Date.now() <= delay + 20) break;
-                  await page.waitForTimeout(delay);
-                  samples.push(await observeLayout(page, elementLimit, findingLimit));
-                  measurementSamples += 1;
-                  const n = samples.length;
-                  const latest = samples[n - 1];
-                  const previous = samples[n - 2];
-                  const beforePrevious = samples[n - 3];
-                  if (latest !== undefined && previous !== undefined && beforePrevious !== undefined
-                    && sameMeasuredLayout(latest, previous)
-                    && sameMeasuredLayout(previous, beforePrevious)) {
-                    layoutStable = true;
-                    break;
+                const tracker = await createMotionTracker(page);
+                try {
+                  const samples: LayoutObservation[] = [await observeLayout(page, elementLimit, findingLimit, tracker)];
+                  measurementSamples = 1;
+                  for (const delay of [90, 140, 110]) {
+                    if (request.signal?.aborted || deadline - Date.now() <= delay + 20) break;
+                    await page.waitForTimeout(delay);
+                    samples.push(await observeLayout(page, elementLimit, findingLimit, tracker));
+                    measurementSamples += 1;
+                    const n = samples.length;
+                    const latest = samples[n - 1];
+                    const previous = samples[n - 2];
+                    const beforePrevious = samples[n - 3];
+                    if (latest !== undefined && previous !== undefined && beforePrevious !== undefined
+                      && latest.motionRevision === beforePrevious.motionRevision
+                      && sameMeasuredLayout(latest, previous)
+                      && sameMeasuredLayout(previous, beforePrevious)) {
+                      layoutStable = true;
+                      break;
+                    }
                   }
+                  observed = samples[samples.length - 1] ?? null;
+                } finally {
+                  await tracker.evaluate((track) => track([]));
+                  await tracker.dispose();
                 }
-                observed = samples[samples.length - 1] ?? null;
                 if (!layoutStable) {
                   reasons.add(request.signal?.aborted ? "cancelled" : Date.now() >= deadline ? "deadline-exceeded" : "layout-unstable");
                 }
