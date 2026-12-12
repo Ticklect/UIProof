@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,7 +15,7 @@ import {
 import { windowsShimCommand } from "./windows-shim-command.mjs";
 
 const repositoryRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const temporaryPrefix = path.join(tmpdir(), "tvdoctor-package-smoke-");
+
 const packageDefinitions = [
   ["@tvdoctor/baseline", "baseline"],
   ["tvdoctor", "cli"],
@@ -403,7 +403,14 @@ async function main() {
     await runPublishPreflight(manifests);
     return;
   }
-  const temporaryRoot = await mkdtemp(temporaryPrefix);
+  // Windows runners can supply TEMP in short or differently cased form.
+  // Use one canonical parent for the bundle, nested CLI workspaces and cleanup.
+  if (process.platform === "win32") {
+    const parent = await realpath(tmpdir());
+    process.env.TEMP = parent;
+    process.env.TMP = parent;
+  }
+  const temporaryRoot = await mkdtemp(path.join(tmpdir(), "tvdoctor-package-smoke-"));
   const resolvedTemporaryRoot = path.resolve(temporaryRoot);
   if (path.dirname(resolvedTemporaryRoot) !== path.resolve(tmpdir())
     || !path.basename(resolvedTemporaryRoot).startsWith("tvdoctor-package-smoke-")) {
@@ -563,6 +570,9 @@ async function main() {
     const installedTriage = runInstalledShimWithStatuses(consumerCliPath, [
       "findings", "--report", demoReportPath, "--json",
     ], [0, 3], { cwd: consumerDirectory });
+    if (!installedTriage.stdout.trim()) {
+      throw new Error(`Installed findings returned no JSON: ${installedTriage.stderr.trim()}`);
+    }
     const inspected = JSON.parse(installedTriage.stdout);
     if (inspected.schemaVersion !== "tvdoctor.triage/v1"
       || inspected.run?.id !== demoReport.run?.id
