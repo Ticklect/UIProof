@@ -1,0 +1,48 @@
+{
+  "name": "@tvdoctor/protocol",
+  "version": "0.1.0",
+  
+  "description": "Platform-neutral contracts for UIProof drivers and the deterministic core.",
+  "keywords": [
+    "tvdoctor",
+    "tv",
+    "testing",
+    "typescript",
+    "protocol",
+    "remote-control"
+  ],
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/Ticklect/UIProof#readme",
+  "bugs": {
+    "url": "https://github.com/Ticklect/UIProof/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ticklect/UIProof.git",
+    "directory": "packages/protocol"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.13.0 <23 || >=24.0.0 <25"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "prepack": "npm run build -- --force"
+  }
+}

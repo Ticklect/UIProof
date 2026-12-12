@@ -1,0 +1,81 @@
+{
+  "name": "tvdoctor",
+  "version": "0.1.0",
+  
+  "description": "Local MCP server and CLI for UI bug discovery, evidence, and independent fix verification.",
+  "keywords": [
+    "uiproof",
+    "tvdoctor",
+    "ai-coding-agent",
+    "autonomous-ui-testing",
+    "browser-qa",
+    "mcp",
+    "tv",
+    "d-pad",
+    "focus-navigation",
+    "keyboard-navigation",
+    "ui-testing",
+    "mcp-server",
+    "regression-testing",
+    "remote-control"
+  ],
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/Ticklect/UIProof#readme",
+  "bugs": {
+    "url": "https://github.com/Ticklect/UIProof/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ticklect/UIProof.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "uiproof": "dist/bin.js",
+    "uiproof-mcp": "dist/mcp-bin.js",
+    "tvdoctor": "dist/bin.js",
+    "tvdoctor-mcp": "dist/mcp-bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "test:integration": "playwright test --config playwright.config.ts",
+    "test": "vitest run --config vitest.config.ts --root ../.. packages/cli/test",
+    "typecheck": "tsc -p tsconfig.json --pretty false --noEmit && tsc -p tsconfig.integration.json --pretty false",
+    "prepack": "npm --prefix ../.. run build:fixture && npm --prefix ../.. run stage:demo && npm run build -- --force"
+  },
+  "dependencies": {
+    "@tvdoctor/baseline": "0.1.0",
+    "@tvdoctor/core": "0.1.0",
+    "@tvdoctor/driver-android": "0.1.0",
+    "@tvdoctor/driver-web": "0.1.0",
+    "@tvdoctor/pack-streaming": "0.1.0",
+    "@tvdoctor/pack-web": "0.1.0",
+    "@tvdoctor/protocol": "0.1.0",
+    "@tvdoctor/reporters": "0.1.0",
+    "playwright": "1.63.0"
+  },
+  "engines": {
+    "node": ">=22.13.0 <23 || >=24.0.0 <25"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "26.5.0",
+    "typescript": "6.0.3"
+  }
+}
