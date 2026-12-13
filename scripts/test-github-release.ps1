@@ -131,7 +131,7 @@ function Invoke-OfflineInstall {
     $env:npm_config_offline = "true"
     $env:npm_config_cache = $cache
     & (Join-Path $releaseRoot.FullName "install.ps1") -InstallRoot $installRoot -CommandDirectory $commandDirectory
-    if ($LASTEXITCODE -ne 0) { throw "Release installer failed." }
+    if (-not $?) { throw "Release installer failed." }
   } finally {
     $env:npm_config_offline = $previousOffline
     $env:npm_config_cache = $previousCache
@@ -140,47 +140,47 @@ function Invoke-OfflineInstall {
 
 Invoke-OfflineInstall
 
-$tvdoctor = Join-Path $commandDirectory "uiproof.cmd"
-if (-not (Test-Path -LiteralPath $tvdoctor -PathType Leaf)) {
+$launcherPath = Join-Path $commandDirectory "uiproof.cmd"
+if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
   throw "Release installer did not create the UIProof command."
 }
 $sentinelPath = Join-Path $installRoot ".tvdoctor-install.json"
 $sentinel = Get-Content -LiteralPath $sentinelPath -Raw | ConvertFrom-Json
-$launcherHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $tvdoctor).Hash.ToLowerInvariant()
+$launcherHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $launcherPath).Hash.ToLowerInvariant()
 if ([string]$sentinel.installRoot -ne [IO.Path]::GetFullPath($installRoot) -or
     [string]$sentinel.commandDirectory -ne [IO.Path]::GetFullPath($commandDirectory) -or
-    [string]$sentinel.launcherPath -ne [IO.Path]::GetFullPath($tvdoctor) -or
+    [string]$sentinel.launcherPath -ne [IO.Path]::GetFullPath($launcherPath) -or
     [string]$sentinel.launcherSha256 -ne $launcherHash) {
   throw "Release installer did not persist its install and launcher ownership metadata."
 }
 
 Invoke-OfflineInstall
-if (-not (Test-Path -LiteralPath $tvdoctor -PathType Leaf)) {
+if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
   throw "Release reinstall did not preserve a working UIProof launcher."
 }
 
-$version = (& $tvdoctor --version).Trim()
+$version = (& $launcherPath --version).Trim()
 if ($LASTEXITCODE -ne 0 -or $version -ne "uiproof $expectedVersion") {
   throw "Unexpected installed UIProof version: $version"
 }
 
-& $tvdoctor --help *> $null
+& $launcherPath --help *> $null
 if ($LASTEXITCODE -ne 0) {
   throw "Installed UIProof help command failed."
 }
 
-$setupHelp = (& $uiproof setup --help | Out-String)
+$setupHelp = (& $launcherPath setup --help | Out-String)
 if ($LASTEXITCODE -ne 0 -or $setupHelp -notlike "*matched to this UIProof version*") {
   throw "Installed UIProof setup help command failed."
 }
 
-$doctor = (& $uiproof doctor | Out-String)
+$doctor = (& $launcherPath doctor | Out-String)
 if ($LASTEXITCODE -ne 0 -or $doctor -notlike "*UIProof environment diagnosis*") {
   throw "Installed UIProof doctor command failed."
 }
 
 $demoOutput = Join-Path $root "demo-report"
-$demo = (& $tvdoctor demo --output $demoOutput | Out-String)
+$demo = (& $launcherPath demo --output $demoOutput | Out-String)
 if ($LASTEXITCODE -ne 0 -or $demo -notlike "*Demo VERIFIED*" -or $demo -notlike "*Replay: REPRODUCED*") {
   throw "Installed UIProof deterministic demo failed."
 }
@@ -197,18 +197,18 @@ $seededIssue = $demoReport.issues | Where-Object {
 if ($null -eq $seededIssue) {
   throw "Installed UIProof demo report is missing its seeded navigation finding."
 }
-$savedReplay = (& $tvdoctor replay ([string]$seededIssue.id) --report $demoReportPath | Out-String)
+$savedReplay = (& $launcherPath replay ([string]$seededIssue.id) --report $demoReportPath | Out-String)
 if ($LASTEXITCODE -ne 1 -or $savedReplay -notlike "*Replay classification REPRODUCED*") {
   throw "Installed UIProof saved replay did not reproduce the demo finding."
 }
 
 $baselinePath = Join-Path $root "demo-baseline.json"
 $comparisonPath = Join-Path $root "demo-comparison.json"
-$baselineCreate = (& $tvdoctor baseline create --report $demoReportPath --inventory $demoInventoryPath --output $baselinePath | Out-String)
+$baselineCreate = (& $launcherPath baseline create --report $demoReportPath --inventory $demoInventoryPath --output $baselinePath | Out-String)
 if ($LASTEXITCODE -ne 0 -or $baselineCreate -notlike "*Baseline created from*") {
   throw "Installed UIProof baseline create failed."
 }
-$baselineCompare = (& $tvdoctor baseline compare --baseline $baselinePath --report $demoReportPath --inventory $demoInventoryPath --output $comparisonPath | Out-String)
+$baselineCompare = (& $launcherPath baseline compare --baseline $baselinePath --report $demoReportPath --inventory $demoInventoryPath --output $comparisonPath | Out-String)
 if ($LASTEXITCODE -ne 1 -or $baselineCompare -notlike "*Baseline result: FAILED-CLOSED*" -or
     (Get-Content -LiteralPath $comparisonPath -Raw | ConvertFrom-Json).blockers.code -notcontains "baseline-run-reused") {
   throw "Installed UIProof baseline compare did not reject the reused run."
@@ -217,11 +217,12 @@ if ($LASTEXITCODE -ne 1 -or $baselineCompare -notlike "*Baseline result: FAILED-
 $unrelatedCommandFile = Join-Path $commandDirectory "keep.txt"
 Set-Content -LiteralPath $unrelatedCommandFile -Value "unrelated" -Encoding ASCII
 
+# A PowerShell script can leave LASTEXITCODE at the expected baseline refusal (1).
 & (Join-Path $releaseRoot.FullName "uninstall.ps1") -InstallRoot $installRoot
-if ($LASTEXITCODE -ne 0) {
+if (-not $?) {
   throw "Release uninstaller failed."
 }
-if ((Test-Path -LiteralPath $installRoot) -or (Test-Path -LiteralPath $tvdoctor)) {
+if ((Test-Path -LiteralPath $installRoot) -or (Test-Path -LiteralPath $launcherPath)) {
   throw "Release uninstaller left UIProof installation files behind."
 }
 if (-not (Test-Path -LiteralPath $unrelatedCommandFile -PathType Leaf)) {
