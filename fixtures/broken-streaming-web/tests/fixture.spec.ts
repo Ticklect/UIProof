@@ -60,6 +60,18 @@ test.beforeEach(async ({ page }) => {
   await expectFocus(page, "home-nav-home");
 });
 
+test("restores Search focus before the Select handler returns to the browser", async ({ page }) => {
+  await page.goto("/?carouselSize=240");
+  await expectFocus(page, "home-nav-home");
+  await page.keyboard.press("ArrowDown");
+  // Read in the same event turn as the app's handler, before any animation frame.
+  const focus = await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+    return document.activeElement?.getAttribute("data-tv-id") ?? null;
+  });
+  expect(focus).toBe("search-query");
+});
+
 test("maps D-pad, Select, Escape and Backspace onto real DOM focus", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expectFocus(page, "hero-watch");

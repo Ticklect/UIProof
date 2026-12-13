@@ -729,9 +729,9 @@ function render(focusId: string): void {
       break;
   }
 
-  window.requestAnimationFrame(() => {
-    focusById(focusId);
-  });
+  // The new controls are already attached. Restore focus in the same turn so
+  // a replay checkpoint cannot see the new screen with focus on the body.
+  focusById(focusId);
 }
 
 function focusById(id: string): boolean {

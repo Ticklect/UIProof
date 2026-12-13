@@ -73,22 +73,7 @@ async function run(
         expect(stressSize).toBeGreaterThanOrEqual(3);
       }
     }
-    const safeDriver = createSafeExplorationDriver(driver, { fixtureProfileSelection });
-    const semanticRoute = new URL(url).searchParams.get("routeVariant") === "semantic-alternate";
-    const result = await explore({
-      ...safeDriver,
-      async snapshot(options) {
-        const current = await safeDriver.snapshot(options);
-        if (!semanticRoute || current.focusedElement.status !== "available"
-          || current.focusedElement.value !== null) return current;
-        // Northstar replaces the DOM, then focuses the new control in requestAnimationFrame.
-        // Sample once after that frame. Persistent focus loss remains visible to replay.
-        await driver.getPage().evaluate(() => new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
-        }));
-        return safeDriver.snapshot(options);
-      },
-    }, {
+    const result = await explore(createSafeExplorationDriver(driver, { fixtureProfileSelection }), {
       profile: "deep",
       actions,
       budgets,
