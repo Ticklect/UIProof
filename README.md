@@ -118,6 +118,8 @@ UIProof can independently retest eligible cases where keyboard focus escapes a d
 
 [Read a real dashboard scan](docs/dashboard-demo.md) where a hidden button triggered a false alarm and the scanner itself needed fixing.
 
+[See the Jellyfin Web case study](docs/jellyfin-web.md) for a remote navigation path that needed an independent check after a zero-issue scan.
+
 ## Try the packaged demo
 
 You can try UIProof without connecting an agent or supplying your own app. Use the manual setup under [Connect your coding agent](#connect-your-coding-agent) for this CLI demo. From the UIProof folder, run
