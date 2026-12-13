@@ -12,6 +12,26 @@ that expose tools alone.
 
 ## Connect
 
+### Install and connect
+
+Use Node 22.13+ on the 22.x line or Node 24 with npm 10 or 11. This example connects two clients and prints the registration request for T3 Code.
+
+```sh
+npx --yes https://codeload.github.com/Ticklect/UIProof/tar.gz/main codex claude t3code
+```
+
+From a trusted UIProof checkout, run `node scripts/install.mjs codex claude t3code`. You can replace `main` in the download URL with a reviewed commit SHA. Add `--dry-run` to preview without building or changing your clients. The initial npx download still runs.
+
+- Install the Codex and Claude Code CLIs first if you select them. The installer uses their MCP commands and leaves conflicting registrations alone.
+- For T3 Code, paste the printed request into a chat on the same machine. The agent uses `t3_mcp_server_update`. The terminal installer cannot access the agent's tools directly.
+- `cursor`, `gemini` and `windsurf` add a user entry to `~/.cursor/mcp.json`, `~/.gemini/settings.json` and `~/.codeium/windsurf/mcp_config.json` respectively. `vscode` updates `.vscode/mcp.json` in the current folder. Keep machine-specific absolute paths out of commits.
+- For files with comments or other clients, use `json` and merge the printed entry manually. The installer only edits plain JSON. It preserves unrelated entries.
+- The first run downloads build dependencies and Chromium. Wait for the MCP tool count, check each client's result, then start a new session. If a client fails, rerun with that client alone after fixing the reported problem.
+
+Rerun to update. A successful build replaces the managed launcher, so all clients using it share the new version. Previous builds remain under `~/.uiproof/mcp/builds`. To disconnect, use `codex mcp remove uiproof`, `claude mcp remove uiproof --scope user`, or remove just the `uiproof` entry from your client. For T3 Code ask the agent to remove it with `t3_mcp_server_update`. Once all clients are disconnected and stopped, you can delete `~/.uiproof/mcp`. Chromium may be shared with other Playwright projects.
+
+### Manual installation
+
 For the current source checkout, install dependencies, build the packages, and
 install the matching Chromium runtime once:
 
