@@ -219,6 +219,7 @@ interface CapturedRuntimeEvent {
 }
 
 interface RuntimeCapture {
+  mainNavigation?: Request;
   readonly events: CapturedRuntimeEvent[];
   truncated: boolean;
 }
@@ -1030,6 +1031,13 @@ export async function runSpaJourneyScan(
         // A slow startup/replay resource must not be assigned to whichever
         // unrelated action happened to be in progress when it completed.
         if (activeRuntimeCapture === null) outsideActionRequests.add(networkRequest);
+        else if (networkRequest.isNavigationRequest()) {
+          // Chromium may keep the original document alive after route.abort().
+          // Match the actual main-frame request, excluding blocked assets and iframes.
+          try {
+            if (networkRequest.frame() === page?.mainFrame()) activeRuntimeCapture.mainNavigation = networkRequest;
+          } catch { /* A request without a frame cannot establish navigation. */ }
+        }
       });
       page.on("pageerror", () => captureRuntime({ kind: "page-error" }));
       page.on("console", (message) => {
@@ -1150,6 +1158,13 @@ export async function runSpaJourneyScan(
           }
           const settlement = await settledSnapshot(before).catch(() => ({ status: "unavailable" as const }));
           activeRuntimeCapture = null;
+          if ((captured.mainNavigation !== undefined && scannerAbortedRequests.has(captured.mainNavigation))
+            || (settlement.status === "settled" && settlement.observation.documentToken !== before.documentToken)) {
+            recordDeferred(item.id, candidate.fingerprint, "blocked-action");
+            edges.push({ from: item.id, to: null, kind: candidate.kind, targetFingerprint: candidate.fingerprint,
+              targetIndex: candidate.index, status: "blocked", reason: "full-document-navigation", replay: item.replay });
+            continue;
+          }
           if (settlement.status === "unsettled") {
             defer(isCancelled() ? "cancelled" : timedOut() ? "deadline-exceeded" : "post-action-unsettled");
             continue;
@@ -1169,12 +1184,6 @@ export async function runSpaJourneyScan(
             break;
           }
           const after = settlement.observation;
-          if (after.documentToken !== before.documentToken) {
-            recordDeferred(item.id, candidate.fingerprint, "blocked-action");
-            edges.push({ from: item.id, to: null, kind: candidate.kind, targetFingerprint: candidate.fingerprint,
-              targetIndex: candidate.index, status: "blocked", reason: "full-document-navigation", replay: item.replay });
-            continue;
-          }
           if (after.historyTransitions - before.historyTransitions > 1) {
             recordDeferred(item.id, candidate.fingerprint, "observation-failed");
             edges.push({ from: item.id, to: null, kind: candidate.kind, targetFingerprint: candidate.fingerprint,

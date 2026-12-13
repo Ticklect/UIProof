@@ -76,6 +76,8 @@ async function runProbe(
       window.sessionStorage.setItem("tvdoctorM10Variant", nextVariant);
     }, variant);
     await page.reload({ waitUntil: "domcontentloaded" });
+    // The fixture sets initial focus on the first animation frame after render.
+    await expect(page.locator('[data-tv-id="home-nav-home"]')).toBeFocused();
     expect(page.url()).toBe(url);
     let current = await driver.snapshot();
     const transitions: BaselineTransitionObservation[] = [];

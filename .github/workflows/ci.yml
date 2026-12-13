@@ -216,6 +216,20 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Populate the SDK before the runner action requests the same package.
+      # Retry the download only, never the observer assertions.
+      - name: Install Android emulator with bounded retries
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator --channel=0; then
+              exit 0
+            fi
+            if (( attempt == 3 )); then exit 1; fi
+            echo "::warning::Emulator install failed on attempt $attempt. Retrying."
+            sleep "$((attempt * 5))"
+          done
+
       - name: Run controlled Android TV fixture through the packaged observer
         # reactivecircus/android-emulator-runner@v2.38.0
         uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc

@@ -17,12 +17,14 @@ async function startFixture(): Promise<{ url: string; close(): Promise<void> }> 
       return;
     }
     response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    response.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dashboard</title></head>
+    response.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dashboard</title></head>
       <body><main><h1>Dashboard</h1><nav aria-label="Primary">
       <button type="button" id="menu-trigger">Open menu</button></nav></main>
       <script>document.getElementById("menu-trigger").focus();</script>
-      <script>throw new TypeError(${JSON.stringify(PRIVATE_ERROR)});</script>
-      </body></html>`);
+      <script>throw new TypeError(${JSON.stringify(PRIVATE_ERROR)});</script>`);
+      // Keep the document loading while Playwright delivers the inline exception.
+      // The production capture window ends shortly after DOMContentLoaded.
+      setTimeout(() => response.end("</body></html>"), 150);
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

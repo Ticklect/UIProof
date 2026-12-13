@@ -2240,7 +2240,8 @@ describe("MCP production site and responsive scanners", () => {
           .stack .above{top:4px;left:10px;z-index:2}
         }</style></head>
         <body><main class="overflow"><a href="/second">Second page</a>
-        <button type="button">Focus target</button>
+        <!-- Keep an unrelated same-document edge reachable before the scan explores the hidden menu. -->
+        <a href="#menu-toggle">Jump to menu</a>
         <button type="button" id="menu-toggle" aria-expanded="false" aria-controls="lab-menu">Open menu</button>
         <nav id="lab-menu" hidden><a href="#details">Details</a></nav>
         <div class="crop"><button type="button">Clipped</button></div>
