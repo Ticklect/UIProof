@@ -118,15 +118,26 @@ async function loadInventory(reportPath: string, inventoryPath: string, report: 
   }
   const parent = await realpath(dirname(expected));
   const canonical = resolve(parent, artifact.path);
-  const metadata = await lstat(expected);
+  const metadata = await lstat(expected, { bigint: true });
   if (!metadata.isFile() || metadata.isSymbolicLink() || await realpath(expected) !== canonical) {
     throw new TypeError("Baseline inventory must be a regular non-link file inside the report bundle.");
   }
   const handle = await open(expected, "r");
   try {
-    const opened = await handle.stat();
-    if (!opened.isFile() || opened.size !== artifact.byteLength
-      || opened.dev !== metadata.dev || opened.ino !== metadata.ino) {
+    const opened = await handle.stat({ bigint: true });
+    let identity = metadata;
+    // On Windows, Node 22 can return dev=0 for path stats even when the
+    // handle has a volume ID. Compare both handles while the first is open.
+    if (process.platform === "win32" && metadata.dev === 0n && opened.dev !== 0n) {
+      const sibling = await open(canonical, "r");
+      try {
+        identity = await sibling.stat({ bigint: true });
+      } finally {
+        await sibling.close();
+      }
+    }
+    if (!opened.isFile() || opened.size !== BigInt(artifact.byteLength)
+      || opened.ino !== metadata.ino || opened.dev !== identity.dev || opened.ino !== identity.ino) {
       throw new TypeError("Baseline inventory size or file identity differs from its descriptor.");
     }
     const bytes = Buffer.alloc(artifact.byteLength + 1);

@@ -545,6 +545,9 @@ describe("responsive scan", () => {
       expect(unstable.status).toBe("partial");
       expect(unstable.terminationReasons).toContain("layout-unstable");
       const mobile = unstable.pages.find((page) => page.viewport === "mobile");
+      expect(mobile?.measurementSamples).toBe(4);
+      // The same class toggles on desktop without changing any control bounds.
+      expect(unstable.pages.find((page) => page.viewport === "desktop")?.layoutStable).toBe(true);
       expect(mobile?.layoutStable).toBe(false);
       expect(mobile?.findings).toHaveLength(0);
     } finally { await rm(root, { recursive: true, force: true }); }

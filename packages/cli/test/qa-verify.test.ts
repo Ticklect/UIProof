@@ -333,7 +333,10 @@ describe("qa-verify independently validates all original issues", () => {
     })).exitCode).toBe(3);
     expect(called).toBe(false);
 
-    const symlinked = join(copyRoot, "symlinked-qa-summary.json");
+    // Keep output outside this bundle so preflight reaches the file check.
+    const linkedBundle = join(copyRoot, "linked-bundle");
+    await mkdir(linkedBundle);
+    const symlinked = join(linkedBundle, "qa-summary.json");
     try { await symlink(join(qa.qaRoot, "qa-summary.json"), symlinked, "file"); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EPERM") return;

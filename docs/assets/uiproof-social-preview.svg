@@ -1,42 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="tvdoctor-social-title tvdoctor-social-description">
-  <title id="tvdoctor-social-title">UIProof — UI debugging for coding agents</title>
-  <desc id="tvdoctor-social-description">A focus target, code brackets, and a verification check show the MCP scan, code repair, and verification workflow beside the UIProof wordmark.</desc>
-
-  <rect width="1280" height="640" fill="#07111F"/>
-
-  <g fill="none" stroke="#F5FAFF" stroke-opacity=".07" stroke-width="1">
-    <path d="M0 96h1280M0 544h1280"/>
-    <path d="M96 0v640M1184 0v640"/>
-    <circle cx="1112" cy="500" r="122"/>
-    <circle cx="1112" cy="500" r="86"/>
-  </g>
-
-  <g transform="translate(112 184)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke="#36A3FF" stroke-width="7">
-      <path d="M48 8H20C13.4 8 8 13.4 8 20v28"/>
-      <path d="M312 8h28c6.6 0 12 5.4 12 12v28"/>
-      <path d="M8 192v28c0 6.6 5.4 12 12 12h28"/>
-      <path d="M352 192v28c0 6.6-5.4 12-12 12h-28"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">UIProof — UI testing for coding agents</title>
+  <desc id="desc">A Tab key, a right arrow and a blue check mark represent keyboard testing, TV remote navigation and fix verification.</desc>
+  <defs>
+    <radialGradient id="light"><stop stop-color="#1946bb"/><stop offset="1" stop-color="#091125"/></radialGradient>
+    <linearGradient id="side" x2="1" y2=".1"><stop stop-color="#4367b3"/><stop offset=".55" stop-color="#233877"/><stop offset="1" stop-color="#142354"/></linearGradient>
+    <linearGradient id="key" x2=".25" y2="1"><stop stop-color="#f7fcff"/><stop offset="1" stop-color="#b1ceff"/></linearGradient>
+    <linearGradient id="blue" x2=".5" y2="1"><stop stop-color="#66bcff"/><stop offset="1" stop-color="#2956f6"/></linearGradient>
+    <pattern id="grid" width="76" height="42" patternUnits="userSpaceOnUse"><path d="M0 21 38 0l38 21-38 21Z" fill="none" stroke="#a8cbff" stroke-opacity=".14"/></pattern>
+    <linearGradient id="fade"><stop stop-color="#091125"/><stop offset=".52" stop-color="#091125"/><stop offset=".77" stop-color="#091125" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="100%" height="100%" rx="0" fill="#091125"/>
+  <svg width="100%" height="100%" viewBox="0 0 1280 640">
+    <ellipse cx="960" cy="320" rx="365" ry="435.20000000000005" fill="url(#light)"/>
+    <rect x="530" y="8" width="732" height="624" fill="url(#grid)"/>
+    <rect x="510" y="8" width="420" height="624" fill="url(#fade)"/>
+    <g transform="translate(60 125)">
+    <path d="m608 245 337-185 194 106-352 193z" fill="none" stroke="#86c8ff" stroke-width="2.4" stroke-dasharray="6 8"/>
+    <g transform="translate(858 96)">
+      <path d="M-131.2 0v34L0 106 131.2 34V0Z" fill="#090e26" opacity=".48"/>
+      <rect transform="translate(0 25) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 19) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 13) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 7) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 0) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="url(#key)" stroke="#fff" stroke-width="3"/>
+      <g transform="matrix(.82 -.45 .82 .45 0 0)" fill="none" stroke="#142957" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M-34 0h66M5-28l28 28L5 28"/></g>
+    </g><g transform="translate(1025 188)">
+      <path d="M-131.2 0v34L0 106 131.2 34V0Z" fill="#090e26" opacity=".48"/>
+      <rect transform="translate(0 25) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="#1434a5"/>
+      <rect transform="translate(0 19) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="#1434a5"/>
+      <rect transform="translate(0 13) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="#1434a5"/>
+      <rect transform="translate(0 7) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="#1434a5"/>
+      <rect transform="translate(0 0) matrix(.82 -.45 .82 .45 0 0)" x="-80" y="-80" width="160" height="160" rx="25" fill="url(#blue)" stroke="#9be2ff" stroke-width="3"/>
+      <g transform="matrix(.82 -.45 .82 .45 0 0)" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M-36 0l24 25 50-53"/></g>
+    </g><g transform="translate(806 258)">
+      <path d="M-160.71999999999997 0v34L0 122.2 160.71999999999997 34V0Z" fill="#090e26" opacity=".48"/>
+      <rect transform="translate(0 25) matrix(.82 -.45 .82 .45 0 0)" x="-116" y="-80" width="232" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 19) matrix(.82 -.45 .82 .45 0 0)" x="-116" y="-80" width="232" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 13) matrix(.82 -.45 .82 .45 0 0)" x="-116" y="-80" width="232" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 7) matrix(.82 -.45 .82 .45 0 0)" x="-116" y="-80" width="232" height="160" rx="25" fill="url(#side)"/>
+      <rect transform="translate(0 0) matrix(.82 -.45 .82 .45 0 0)" x="-116" y="-80" width="232" height="160" rx="25" fill="url(#key)" stroke="#fff" stroke-width="3"/>
+      <g transform="matrix(.82 -.45 .82 .45 0 0)" fill="none" stroke="#142957" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M-53 0h77M0-25 26 0 0 25M51-26v52"/></g>
     </g>
-    <rect x="36" y="36" width="276" height="152" rx="24" stroke="#42E8E0" stroke-width="8"/>
-    <path d="M111 112h41m45 0h41" stroke="#36A3FF" stroke-width="3" stroke-dasharray="4 7"/>
-    <rect x="71" y="92" width="40" height="40" rx="8" stroke="#36A3FF" stroke-width="4"/>
-    <circle cx="91" cy="112" r="6" fill="#FFBE55" stroke="none"/>
-    <path d="m164 100-12 12 12 12m21-24 12 12-12 12m-5-30-10 36" stroke="#42E8E0" stroke-width="4"/>
-    <circle cx="258" cy="112" r="20" stroke="#42E8E0" stroke-width="4"/>
-    <path d="m249 112 6 6 12-12" stroke="#42E8E0" stroke-width="4"/>
-    <path d="M154 188v20h40v-20M130 216h88" stroke="#36A3FF" stroke-width="7"/>
-  </g>
-
-  <g font-family="Arial, Helvetica, sans-serif">
-    <text x="558" y="281" fill="#F5FAFF" font-size="80" font-weight="800" letter-spacing="3">UI<tspan fill="#42E8E0">PROOF</tspan></text>
-    <text x="563" y="340" fill="#F5FAFF" font-size="34" font-weight="600">UI debugging for coding agents</text>
-    <text x="563" y="397" fill="#F5FAFF" fill-opacity=".72" font-size="24" font-weight="500">Scan with MCP · Fix in code · Verify the repair</text>
-  </g>
-
-  <g transform="translate(563 455)">
-    <rect width="72" height="6" rx="3" fill="#36A3FF"/>
-    <rect x="86" width="72" height="6" rx="3" fill="#42E8E0"/>
-    <rect x="172" width="30" height="6" rx="3" fill="#FFBE55"/>
+    </g>
+  </svg>
+  <g transform="translate(82 193)" font-family="Arial, Helvetica, sans-serif">
+    <g transform="translate(2 5)"><g fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="#6ebaff" d="M0 21V9q0-9 9-9h12M53 0h12q9 0 9 9v12M74 53v12q0 9-9 9H53M21 74H9q-9 0-9-9V53"/>
+      <path stroke="#fff" d="m17 38 13 13 28-29"/>
+    </g></g>
+    <text x="104" y="78" font-size="100" font-weight="700" letter-spacing="-5" fill="white">UIProof</text>
+    <text y="151" font-size="39" letter-spacing="-1" font-weight="700" fill="#f4f7ff">UI testing for coding agents</text>
+    <text y="202" font-size="26" fill="#acc5ef">Keyboard and TV remote checks via MCP</text>
   </g>
 </svg>
