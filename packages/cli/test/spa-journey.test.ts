@@ -980,7 +980,7 @@ describe("bounded SPA journey scanning", () => {
     }
   }, 30_000);
 
-  it("recovers from a blocked static-document anchor and still diagnoses the later broken SPA menu", async () => {
+  it("records the blocked document anchor alongside the broken SPA menu", async () => {
     const requests: string[] = [];
     const origin = await serveReliabilityLab(requests);
     const result = await runSpaJourneyScan({ ...options(`${origin}/static-first`, await output()),
@@ -990,7 +990,10 @@ describe("bounded SPA journey scanning", () => {
     expect(result.states.length).toBeGreaterThanOrEqual(2);
     expect(result.edges.some((edge) => edge.kind === "menu-toggle" && edge.status === "observed")).toBe(true);
     expect(result.issues.some((issue) => issue.rule === "spa.expanded-panel-mismatch")).toBe(true);
-    expect(result.edges.some((edge) => edge.kind === "anchor" && edge.status === "blocked")).toBe(true);
+    expect(result.unsafeRequestsBlocked).toBeGreaterThan(0);
+    expect(result.edges).toContainEqual(expect.objectContaining({
+      kind: "anchor", status: "blocked", to: null,
+    }));
   }, 30_000);
   it("rejects unsafe initial targets and oversized limits without launching a browser", async () => {
     const folder = await output();

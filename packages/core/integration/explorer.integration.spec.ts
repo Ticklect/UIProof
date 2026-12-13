@@ -72,6 +72,7 @@ async function runFixtureExploration(fixtureUrl: string): Promise<ExplorationRes
   });
   await driver.launch({ id: "northstar-m3", launchUri: fixtureUrl });
   try {
+    await expect(driver.getPage().locator('[data-tv-id="home-nav-home"]')).toBeFocused();
     return await explore(driver, { actions: ACTIONS, budgets: BUDGETS });
   } finally {
     await driver.close();
@@ -80,10 +81,10 @@ async function runFixtureExploration(fixtureUrl: string): Promise<ExplorationRes
 
 test("bounded exploration terminates, emits separate graphs, and repeats consistently", async ({ baseURL }) => {
   const fixtureUrl = requireBaseURL(baseURL);
-  const [first, second] = await Promise.all([
-    runFixtureExploration(fixtureUrl),
-    runFixtureExploration(fixtureUrl),
-  ]);
+  // Compare independent runs without competing for animation frames during replay.
+  test.setTimeout(2 * BUDGETS.maxDurationMs + 30_000);
+  const first = await runFixtureExploration(fixtureUrl);
+  const second = await runFixtureExploration(fixtureUrl);
 
   for (const result of [first, second]) {
     expect(result.termination).toMatchObject({
