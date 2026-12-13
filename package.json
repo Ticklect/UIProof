@@ -10,6 +10,9 @@
     "node": ">=22.13.0 <23 || >=24.0.0 <25",
     "npm": ">=10.0.0 <12"
   },
+  "bin": {
+    "uiproof-install": "scripts/install.mjs"
+  },
   "workspaces": [
     "packages/*",
     "fixtures/broken-android-tv",
@@ -33,7 +36,7 @@
     "test:reliability-lab": "playwright test --config fixtures/reliability-lab-v2/playwright.config.mjs",
     "test:package-smoke": "node --test scripts/package-smoke-cleanup.test.mjs scripts/windows-shim-command.test.mjs && node scripts/package-smoke.mjs",
     "test:release-preflight": "npm run build && node scripts/package-smoke.mjs --preflight",
-    "test:presentation": "node --test scripts/repository-presentation.test.mjs && node scripts/check-repository-presentation.mjs",
+    "test:presentation": "node --test scripts/install.test.mjs scripts/repository-presentation.test.mjs && node scripts/check-repository-presentation.mjs",
     "test:report-integration": "npm run test:integration --workspace @tvdoctor/reporters",
     "test:streaming-integration": "npm run test:integration --workspace @tvdoctor/pack-streaming",
     "test:unit": "vitest run",

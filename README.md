@@ -20,9 +20,31 @@ That last step is a remote navigation recheck. The independent `FIXED` verdict c
 
 UIProof runs locally. Your agent talks to it through the Model Context Protocol (MCP). You need **Node.js 22.13+ on the 22.x line or Node.js 24**, npm, and a web app you have permission to test.
 
-### 1. Install UIProof
+### 1. Install and connect
 
-UIProof is not published to npm yet. Clone the repository, build the tools, and install the matching version of Chromium.
+Run this in a terminal with the Codex CLI on your PATH. Replace `codex` with your client, or list several clients on the same line.
+
+```sh
+npx --yes https://codeload.github.com/Ticklect/UIProof/tar.gz/main codex
+```
+
+| Client | Argument | Where it connects |
+| --- | --- | --- |
+| Codex | `codex` | User profile via Codex CLI |
+| Claude Code | `claude` | User profile via Claude Code CLI |
+| T3 Code | `t3code` | Paste the printed registration request into T3 Code |
+| Cursor | `cursor` | User MCP settings |
+| VS Code | `vscode` | Current project, so run it from your app folder |
+| Gemini CLI | `gemini` | User settings |
+| Windsurf | `windsurf` | User MCP settings |
+| Other stdio clients | `json` | Copy the printed JSON into your client |
+
+This runs source from GitHub, builds a local copy under `~/.uiproof/mcp`, installs Chromium and checks that the MCP server responds. UIProof is not published to npm yet. Append `--dry-run` to preview the targets. [Setup, updates and removal](docs/mcp-server.md#install-and-connect)
+
+<details>
+<summary>Manual setup for a source checkout</summary>
+
+The MCP installer manages a private copy. For CLI development or the demo, prepare a separate checkout.
 
 ```sh
 git clone https://github.com/Ticklect/UIProof.git
@@ -32,23 +54,13 @@ npm run build:packages
 npm run uiproof -- setup
 ```
 
-### 2. Connect one client
+[Connect your client manually](docs/mcp-server.md#coding-agent-clients-source-checkout)
 
-Run **one** of these commands from the UIProof folder. Keep that folder in place so your agent can start the server next time.
+</details>
 
-**Codex**
+### 2. Check the connection
 
-```sh
-codex mcp add uiproof -- node "$PWD/packages/cli/dist/mcp-bin.js"
-```
-
-**Claude Code**
-
-```sh
-claude mcp add --scope user --transport stdio uiproof -- node "$PWD/packages/cli/dist/mcp-bin.js"
-```
-
-[Cursor, VS Code, Windows and other MCP clients](docs/mcp-server.md#coding-agent-clients-source-checkout)
+Restart your client and open a new session. Ask **"Can you see the UIProof tool tvdoctor_scan?"** The tools keep their original names for compatibility. No app is scanned during installation.
 
 ### 3. Give your agent a task
 
@@ -108,7 +120,7 @@ UIProof can independently retest eligible cases where keyboard focus escapes a d
 
 ## Try the packaged demo
 
-You can try UIProof without connecting an agent or supplying your own app. After installation, run these commands from the UIProof folder.
+You can try UIProof without connecting an agent or supplying your own app. Use the manual setup under [Connect your coding agent](#connect-your-coding-agent) for this CLI demo. From the UIProof folder, run
 
 ```sh
 npm run build
