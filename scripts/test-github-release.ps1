@@ -231,3 +231,5 @@ if (-not (Test-Path -LiteralPath $unrelatedCommandFile -PathType Leaf)) {
 
 Remove-RehearsalRoot -Path $root
 Write-Host "GitHub Release Windows bundle install/reinstall/demo/replay/baseline/uninstall rehearsal: PASS"
+# GitHub Actions propagates LASTEXITCODE, including the expected refusal above.
+exit 0
