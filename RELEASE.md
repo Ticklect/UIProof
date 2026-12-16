@@ -171,11 +171,14 @@ publishing anything.
 Publish the public packages in dependency order so registry installs can resolve
 the exact `0.1.x` package set:
 
-1. `@tvdoctor/protocol`;
-2. `@tvdoctor/baseline`, `@tvdoctor/core`, `@tvdoctor/driver-android`,
-   `@tvdoctor/driver-roku`, `@tvdoctor/driver-web`, and `@tvdoctor/reporters`;
-3. `@tvdoctor/pack-web` and `@tvdoctor/pack-streaming`; and
-4. `tvdoctor` last.
+1. `@tvdoctor/protocol`
+2. `@tvdoctor/core`, `@tvdoctor/driver-android`, `@tvdoctor/driver-roku`,
+   `@tvdoctor/driver-web` and `@tvdoctor/reporters`
+3. `@tvdoctor/baseline`, `@tvdoctor/pack-streaming` and `@tvdoctor/pack-web`
+4. `tvdoctor` last
+
+The release preflight checks this order against workspace dependencies before
+the first dry run. In particular, baseline needs reporters and both packs need core.
 
 After an explicitly authorized npm publish, verify each package from the public
 registry with `npm view <package>@<version> version dist.integrity`, then verify

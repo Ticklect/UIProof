@@ -17,16 +17,16 @@ import { windowsShimCommand } from "./windows-shim-command.mjs";
 const repositoryRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 const packageDefinitions = [
-  ["@tvdoctor/baseline", "baseline"],
-  ["tvdoctor", "cli"],
+  ["@tvdoctor/protocol", "protocol"],
   ["@tvdoctor/core", "core"],
   ["@tvdoctor/driver-android", "driver-android"],
   ["@tvdoctor/driver-roku", "driver-roku"],
   ["@tvdoctor/driver-web", "driver-web"],
+  ["@tvdoctor/reporters", "reporters"],
+  ["@tvdoctor/baseline", "baseline"],
   ["@tvdoctor/pack-streaming", "pack-streaming"],
   ["@tvdoctor/pack-web", "pack-web"],
-  ["@tvdoctor/protocol", "protocol"],
-  ["@tvdoctor/reporters", "reporters"],
+  ["tvdoctor", "cli"],
 ];
 
 const npmCliPath = process.env.npm_execpath;
@@ -334,6 +334,7 @@ async function verifyPublicationClosure() {
   }
 
   const lock = JSON.parse(await readFile(path.join(repositoryRoot, "package-lock.json"), "utf8"));
+  const earlierPackages = new Set();
   for (const [name, manifest] of manifests) {
     const directory = directoryByName.get(name);
     const locked = lock.packages?.[`packages/${directory}`];
@@ -344,6 +345,9 @@ async function verifyPublicationClosure() {
       if (dependency.startsWith("@tvdoctor/") && !manifests.has(dependency)) {
         throw new Error(`${name} depends on unaccounted public workspace ${dependency}.`);
       }
+      if (manifests.has(dependency) && !earlierPackages.has(dependency)) {
+        throw new Error(`Release order must place ${dependency} before ${name}.`);
+      }
       if (manifests.has(dependency) && version !== manifests.get(dependency).version) {
         throw new Error(`${name} depends on ${dependency}@${version}, expected ${manifests.get(dependency).version}.`);
       }
@@ -351,6 +355,8 @@ async function verifyPublicationClosure() {
         throw new Error(`${name} dependency ${dependency}@${version} is out of sync with the lockfile.`);
       }
     }
+
+    earlierPackages.add(name);
 
     // Check emitted runtime JS and public declarations for undeclared imports.
     const distRoot = path.join(repositoryRoot, "packages", directory, "dist");
