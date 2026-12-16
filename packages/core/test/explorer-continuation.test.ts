@@ -104,6 +104,50 @@ class ContinuationDriver implements TVDoctorDriver {
 }
 
 describe("explorer resumable expansion", () => {
+  function keyboardRing() {
+    return new ContinuationDriver(["A", "B", "C", "D"], {
+      A: { TAB: "B", SHIFT_TAB: "D" },
+      B: { TAB: "C", SHIFT_TAB: "A" },
+      C: { TAB: "D", SHIFT_TAB: "B" },
+      D: { TAB: "A", SHIFT_TAB: "C" },
+    });
+  }
+
+  const ringOptions = {
+    actions: ["TAB", "SHIFT_TAB"],
+    replayActions: ["TAB", "SHIFT_TAB"],
+    restorationMode: "verified-local",
+    opportunisticFrontier: true,
+    monotonicNow: () => 0,
+  } as const;
+
+  it("walks a keyboard ring both ways and resumes each queued reverse key", async () => {
+    const driver = keyboardRing();
+    const result = await explore(driver, ringOptions);
+    const presses = driver.eventLog.filter(event => event.startsWith("press:"));
+    expect(presses.slice(0, 4)).toEqual(["press:A:TAB", "press:A:SHIFT_TAB", "press:D:SHIFT_TAB", "press:C:SHIFT_TAB"]);
+    expect(new Set(presses)).toEqual(new Set(driver.states.flatMap(state =>
+      ringOptions.actions.map(key => `press:${state}:${key}`))));
+    expect(result.termination).toEqual({ reason: "queue-exhausted", complete: true });
+    expect(result.statistics.explorationActions).toBe(8);
+    expect(result.statistics.physicalActions).toBe(presses.length);
+    expect(result.statistics.replayActions).toBeLessThan(3);
+  });
+
+  it("reports suspended reverse keys when a keyboard walk hits its action limit", async () => {
+    const result = await explore(keyboardRing(), { ...ringOptions, budgets: { maxActions: 4 } });
+    expect(result.termination).toMatchObject({
+      reason: "max-actions", complete: false, remainingFrontierEntries: 3, remainingCandidateActions: 4,
+    });
+    expect(result.statistics.physicalActions).toBe(4);
+  });
+
+  it("preserves explicit keyboard action hook order", async () => {
+    const driver = keyboardRing();
+    await explore(driver, { ...ringOptions, actionsForState: context => context.defaultActions });
+    expect(driver.eventLog.filter(event => event.startsWith("press:"))[2]).toBe("press:D:TAB");
+  });
+
   it("keeps the priority frontier ahead of a live destination by default", async () => {
     const driver = new ContinuationDriver(
       ["A", "B", "C"],

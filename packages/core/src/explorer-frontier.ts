@@ -124,6 +124,7 @@ export function scheduleFrontierContinuation(input: {
   readonly stateActionOrder: readonly RemoteKey[];
   readonly stateActionIndex: number;
   readonly insertionOrder: number;
+  readonly tabWalk: boolean;
   readonly restorationEnabled: boolean;
   readonly replayable: boolean;
   readonly expandable: boolean;
@@ -136,7 +137,7 @@ export function scheduleFrontierContinuation(input: {
 } {
   const remainingActions = input.stateActionOrder.slice(input.stateActionIndex + 1);
   const yieldToLiveDestination = input.restorationEnabled
-    && remainingActions.length >= 2
+    && remainingActions.length >= (input.tabWalk ? 1 : 2)
     && input.replayable
     && input.expandable
     && input.observedIdentity !== input.entry.state.identity

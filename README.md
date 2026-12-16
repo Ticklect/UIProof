@@ -6,6 +6,8 @@
 
 [Connect your agent](#connect-your-coding-agent) · [Try the demo](#try-the-packaged-demo) · [Use the CLI](#source-checkout) · [MCP reference](docs/mcp-server.md)
 
+**Does it save tokens?** [See the six-case comparison with Playwright MCP](docs/tool-traffic.md). It measures tool messages, elapsed time and keyboard coverage. The scripted checks were faster.
+
 ## Watch a TV remote bug get fixed
 
 [![Play the 46-second UIProof demo. A TV remote sits beside Luma’s movie row, with Red Horizon selected.](docs/assets/luma-demo.jpg)](https://ticklect.github.io/UIProof/UIProof-Remote.mp4)
@@ -46,7 +48,7 @@ The MCP server needs Playwright at runtime to launch Chromium, send keyboard and
 <details>
 <summary>Manual setup for a source checkout</summary>
 
-The MCP installer manages a private copy. For CLI development or the demo, prepare a separate checkout.
+The MCP installer manages a private copy. For CLI development, prepare a separate checkout.
 
 ```sh
 git clone https://github.com/Ticklect/UIProof.git
@@ -124,7 +126,17 @@ UIProof can independently retest eligible cases where keyboard focus escapes a d
 
 ## Try the packaged demo
 
-You can try UIProof without connecting an agent or supplying your own app. Use the manual setup under [Connect your coding agent](#connect-your-coding-agent) for this CLI demo. From the UIProof folder, run
+**No agent, app or clone required.** With Node.js 22.13+ (22.x) or 24 and npm 10 or 11, run
+
+```sh
+npx --yes https://codeload.github.com/Ticklect/UIProof/tar.gz/main demo
+```
+
+The first run builds UIProof from GitHub and sets up Chromium. It only scans the bundled app on localhost. Your MCP clients and project files stay unchanged.
+
+Open the `report.html` path printed at the end. Each run gets its own directory under `~/.uiproof/demos/`. Append `--dry-run` to preview the location without building or scanning.
+
+Already working from a source checkout with dependencies installed? Run
 
 ```sh
 npm run build

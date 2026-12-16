@@ -11,6 +11,7 @@ import type {
   ExplorationObservedActionContext,
   ExplorationTermination,
 } from "./explorer-contracts.js";
+import type { NormalisedExplorerOptions } from "./explorer-options.js";
 import type { QueueEntry } from "./explorer-frontier.js";
 import {
   DurationBudgetExceeded,
@@ -23,7 +24,7 @@ type DurationBudgetRunner = <T>(
 ) => Promise<T>;
 
 export interface ExplorerActionHooksInput {
-  readonly actionOrder: readonly RemoteKey[];
+  readonly navigation: NormalisedExplorerOptions;
   readonly actionsForState: ((
     context: ExplorationActionContext,
   ) => readonly RemoteKey[] | Promise<readonly RemoteKey[]>) | undefined;
@@ -48,7 +49,7 @@ export interface ExplorerActionHooks {
 }
 
 export type ExplorerStateActionResult =
-  | { readonly status: "selected"; readonly actions: readonly RemoteKey[] }
+  | { readonly status: "selected"; readonly actions: readonly RemoteKey[]; readonly tabWalk: boolean }
   | { readonly status: "stop"; readonly termination: ExplorationTermination };
 
 export type ExplorerActionExecutionResult =
@@ -142,17 +143,32 @@ function hookFailure(error: unknown, signalAborted: () => boolean): ExplorationT
 }
 
 export function createExplorerActionHooks(input: ExplorerActionHooksInput): ExplorerActionHooks {
-  const configured = new Set<RemoteKey>(input.actionOrder);
+  const { actionOrder, replayActions, restorationMode, opportunisticFrontier, budgets } = input.navigation;
+  const configured = new Set<RemoteKey>(actionOrder);
+  const followTabDirection = restorationMode === "verified-local" && opportunisticFrontier
+    && input.actionsForState === undefined
+    && actionOrder.length === 2 && actionOrder[0] === "TAB" && actionOrder[1] === "SHIFT_TAB"
+    && replayActions.includes("TAB") && replayActions.includes("SHIFT_TAB");
   return {
     actionsForState: async (entry, signalAborted) => {
+      // Resumed entries already passed the hook. Never reselect their keys.
+      if (entry.remainingActions !== undefined) {
+        return { status: "selected", actions: entry.remainingActions, tabWalk: false };
+      }
+      // Probe both directions from the root. Continue along a live Tab path
+      // only when the destination can expand, queuing the other key for later.
+      if (followTabDirection && entry.sequence.length > 0 && entry.sequence.length + 1 < budgets.maxDepth) {
+        const actions = entry.sequence.at(-1) === "SHIFT_TAB" ? (["SHIFT_TAB", "TAB"] as const) : actionOrder;
+        return { status: "selected", actions, tabWalk: true };
+      }
       try {
         const selected = input.actionsForState === undefined
-          ? input.actionOrder
+          ? actionOrder
           : await input.withinDurationBudget(() => Promise.resolve(input.actionsForState?.({
             screenStateId: entry.state.screenStateId,
             focusStateId: entry.state.id,
             snapshot: entry.state.representativeSnapshot,
-            defaultActions: input.actionOrder,
+            defaultActions: actionOrder,
           }) ?? []));
         if (!Array.isArray(selected)) {
           throw new TypeError("actionsForState must return an array of configured actions.");
@@ -160,7 +176,7 @@ export function createExplorerActionHooks(input: ExplorerActionHooksInput): Expl
         if (selected.some((key) => !configured.has(key)) || new Set(selected).size !== selected.length) {
           throw new TypeError("actionsForState must return a duplicate-free subset of configured actions.");
         }
-        return { status: "selected", actions: [...selected] };
+        return { status: "selected", actions: [...selected], tabWalk: false };
       } catch (error) {
         return { status: "stop", termination: hookFailure(error, signalAborted) };
       }

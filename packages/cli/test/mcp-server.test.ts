@@ -803,6 +803,45 @@ describe("UIProof MCP JSON-RPC 2.0", () => {
     } finally { server.close(); }
   });
 
+  it("returns compact findings inline and keeps depth part of comparison conditions", async () => {
+    const { server, calls } = await makeServer();
+    try {
+      for (const options of [{ max_depth: 0 }, { max_depth: 33 }, { max_depth: 2.5 }, { wait_ms: -1 }, { wait_ms: 20001 }]) {
+        const rejected = await call(server, "tvdoctor_scan", { url: target, authorized: true, ...options });
+        expect(rejected.data).toMatchObject({ code: "invalid-arguments" });
+      }
+      expect(calls).toHaveLength(0);
+      const { data } = await call(server, "tvdoctor_scan", {
+        url: target, authorized: true, max_depth: 16, wait_ms: 20000,
+      });
+      expect(data).toMatchObject({
+        status: "completed", total_issues: 1, coverage: { transitions: 4 },
+        findings: [{ id: ISSUE_ID, rule: "keyboard.modal-focus-escape" }],
+      });
+      expect(data).not.toHaveProperty("started_at");
+      expect(calls[0]?.navigationBudgets).toMatchObject({ maxActions: 500, maxDepth: 16 });
+      const other = await start(server);
+      await settle(server, other);
+      const comparison = await call(server, "tvdoctor_compare", {
+        baseline_scan_id: data["scan_id"], current_scan_id: other,
+      });
+      expect(comparison.data).toMatchObject({ reason: "test-conditions-differ" });
+    } finally { server.close(); }
+  });
+
+  it("preserves partial coverage in inline findings", async () => {
+    const { server } = await makeServer(async request => {
+      await mkdir(request.outputPath, { recursive: true });
+      const path = join(request.outputPath, "report.json");
+      await writeFile(path, JSON.stringify(report("partial")));
+      return resultFor(path, "partial");
+    });
+    try {
+      const { data } = await call(server, "tvdoctor_scan", { url: target, authorized: true, wait_ms: 20000 });
+      expect(data).toMatchObject({ status: "partial", termination: ["duration"], findings: [{ id: ISSUE_ID }] });
+    } finally { server.close(); }
+  });
+
   it("passes verified restoration to the scan without changing other agent requests", async () => {
     const { server, calls } = await makeServer();
     try {
@@ -1963,7 +2002,9 @@ describe("UIProof MCP JSON-RPC 2.0", () => {
       await writeFile(path, JSON.stringify(report("partial")));
       return resultFor(path, "partial");
     });
-    const id = await start(server);
+    const pending = await call(server, "tvdoctor_scan", { url: target, authorized: true, wait_ms: 1 });
+    expect(pending.data).toMatchObject({ status: "pending", next_tool: "tvdoctor_findings" });
+    const id = String(pending.data["scan_id"]);
     try {
       for (const wait_ms of [-1, 20001, 0.1, "1000", null]) {
         expect((await call(server, "tvdoctor_status", { scan_id: id, wait_ms })).data["code"]).toBe("invalid-arguments");
@@ -2086,6 +2127,20 @@ describe("UIProof MCP JSON-RPC 2.0", () => {
     } finally {
       server.close();
     }
+  });
+
+  it("aborts an inline scan when its MCP request is cancelled", async () => {
+    const { server, calls } = await makeServer(async request => {
+      await new Promise<void>(resolve => request.signal?.addEventListener("abort", () => resolve(), { once: true }));
+      return { ...resultFor(join(request.outputPath, "report.json")), status: "failed" };
+    });
+    try {
+      const scan = call(server, "tvdoctor_scan", { url: target, authorized: true, wait_ms: 20000 }, 91);
+      await vi.waitFor(() => expect(calls).toHaveLength(1));
+      await server.handle({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 91 } });
+      expect(calls[0]?.signal?.aborted).toBe(true);
+      expect((await scan).data).toMatchObject({ code: "report-unavailable" });
+    } finally { server.close(); }
   });
 
   it("honors standard MCP notifications/cancelled for a scan request ID", async () => {

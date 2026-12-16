@@ -27,6 +27,21 @@ test("dry run covers all clients without installing or changing the project", t 
   assert.deepEqual(readdirSync(cwd), []);
 });
 
+test("demo preview is isolated and cannot be combined with registration", t => {
+  const cwd = sandbox(t);
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], {
+    cwd, encoding: "utf8", env: { ...process.env, HOME: cwd, USERPROFILE: cwd },
+  });
+  const preview = run("demo", "--dry-run");
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.ok(preview.stdout.includes(join(cwd, ".uiproof", "demos")));
+  assert.doesNotMatch(preview.stdout, /Restart|server.mjs/u);
+  for (const args of [["demo", "vscode"], ["codex", "demo"]]) {
+    assert.equal(run(...args).status, 1);
+  }
+  assert.deepEqual(readdirSync(cwd), []);
+});
+
 test("rejects unknown targets before any installation", t => {
   const cwd = sandbox(t);
   const run = spawnSync(process.execPath, [script, "codex", "typo"], {

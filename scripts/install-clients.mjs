@@ -8,7 +8,7 @@ import { windowsShimCommand } from "./windows-shim-command.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const clients = ["codex", "claude", "t3code", "cursor", "vscode", "gemini", "windsurf", "json"];
-const usage = "Usage: uiproof-install <client> [more clients...] [--dry-run]\nClients: " + clients.join(", ");
+const usage = "Usage: uiproof-install demo [--dry-run]\n       uiproof-install <client> [more clients...] [--dry-run]\nClients: " + clients.join(", ");
 const marker = "// UIProof managed MCP launcher\n";
 
 function run(command, args, cwd, capture = false) {
@@ -53,8 +53,8 @@ function atomicWrite(path, contents) {
   renameSync(temp, path);
 }
 
-function installRuntime(home, launcher) {
-  if (existsSync(launcher) && !readFileSync(launcher, "utf8").startsWith(marker)) {
+function prepareRuntime(home, launcher) {
+  if (launcher && existsSync(launcher) && !readFileSync(launcher, "utf8").startsWith(marker)) {
     throw Error("Refusing to replace an unmanaged file at " + launcher);
   }
   // Copy only build inputs. npx can evict its cache at any time.
@@ -109,7 +109,8 @@ function installRuntime(home, launcher) {
       || !tools?.some(tool => tool.name === "tvdoctor_scan")) throw Error("MCP handshake failed.");
   console.log("UIProof MCP ready (" + tools.length + " tools).");
   writeFileSync(join(runtime, ".ready"), "");
-  atomicWrite(launcher, marker + "import " + JSON.stringify(pathToFileURL(server).href) + ";\n");
+  if (launcher) atomicWrite(launcher, marker + "import " + JSON.stringify(pathToFileURL(server).href) + ";\n");
+  return join(bin, "bin.js");
 }
 
 export function registerJson(path, key, server, dry) {
@@ -139,13 +140,23 @@ export function main() {
   const dry = args.includes("--dry-run");
   const targets = [...new Set(args.filter(arg => arg !== "--dry-run"))];
   if (!targets.length || args.includes("--help")) return console.log(usage);
-  if (targets.some(target => !clients.includes(target))) throw Error(usage);
+  const demo = targets.length === 1 && targets[0] === "demo";
+  if (!demo && targets.some(target => !clients.includes(target))) throw Error(usage);
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (!(major === 24 || (major === 22 && minor >= 13))) throw Error("Use Node 22.13+ (22.x) or Node 24.");
   const home = join(homedir(), ".uiproof", "mcp");
   const launcher = join(home, "server.mjs");
   const server = { command: process.execPath, args: [launcher] };
-  if (!dry) installRuntime(home, launcher);
+  if (demo) {
+    const output = join(homedir(), ".uiproof", "demos", randomUUID());
+    console.log("Run the bundled Northstar demo only. No client settings will change.");
+    console.log("Report directory: " + output);
+    if (dry) return;
+    const cli = prepareRuntime(home);
+    run(process.execPath, [cli, "demo", "--output", output], dirname(cli));
+    return;
+  }
+  if (!dry) prepareRuntime(home, launcher);
   const configs = {
     cursor: join(homedir(), ".cursor", "mcp.json"),
     vscode: resolve(".vscode", "mcp.json"),

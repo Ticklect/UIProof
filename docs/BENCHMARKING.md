@@ -1,5 +1,7 @@
 # Benchmarking UIProof
 
+[Compare UIProof with step-by-step and batched Playwright MCP](tool-traffic.md) for measured tool traffic, coverage gaps and reproduction steps.
+
 UIProof has three different kinds of validation evidence. Keep them separate:
 seeded fixture validation, synthetic stress validation, and real-app validation.
 They answer different questions and must not be collapsed into one "accuracy"
