@@ -43,6 +43,7 @@ export async function explore(
   driver: TVDoctorDriver,
   options: ExplorerOptions = {},
 ): Promise<ExplorationResult> {
+  const navigation = normaliseExplorerOptions(options);
   const {
     budgets,
     actionOrder,
@@ -56,7 +57,7 @@ export async function explore(
     settling,
     replaySettling,
     monotonicSource,
-  } = normaliseExplorerOptions(options);
+  } = navigation;
   const actionRank = new Map(actionOrder.map((key, index) => [key, index]));
   const monotonicNow = (): number => {
     const value = monotonicSource();
@@ -199,7 +200,7 @@ export async function explore(
     throw new TypeError("shouldExpand must be a function.");
   }
   const actionHooks = createExplorerActionHooks({
-    actionOrder,
+    navigation,
     actionsForState: options.actionsForState,
     onActionObserved: options.onActionObserved,
     withinDurationBudget,
@@ -417,18 +418,14 @@ export async function explore(
       continue;
     }
 
-    let stateActionOrder = entry.remainingActions;
-    if (stateActionOrder === undefined) {
-      const stateActions = await actionHooks.actionsForState(entry, signalAborted);
-      if (stateActions.status === "stop") {
-        // The hook did not return a bounded action selection. The configured
-        // action list is the conservative upper bound for this popped state.
-        activeRemainingActions = actionOrder.length;
-        termination = stateActions.termination;
-        break;
-      }
-      stateActionOrder = stateActions.actions;
+    const stateActions = await actionHooks.actionsForState(entry, signalAborted);
+    if (stateActions.status === "stop") {
+      // A failed hook leaves the entire configured action set untested.
+      activeRemainingActions = actionOrder.length;
+      termination = stateActions.termination;
+      break;
     }
+    const { actions: stateActionOrder, tabWalk } = stateActions;
     for (const [stateActionIndex, key] of stateActionOrder.entries()) {
       activeRemainingActions = stateActionOrder.length - stateActionIndex;
       const actionExecution = await executeAction(entry, key);
@@ -599,6 +596,7 @@ export async function explore(
       const continuation = scheduleFrontierContinuation({
         frontier, priorityOrder, entry, stateActionOrder, stateActionIndex,
         insertionOrder: frontierInsertionSequence,
+        tabWalk,
         restorationEnabled: restorationMode !== "root-only" && opportunisticFrontier,
         replayable, expandable, observedIdentity: observedFingerprint.stateIdentity,
       });

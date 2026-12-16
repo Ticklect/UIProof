@@ -146,7 +146,7 @@ URL using a prompt like this one.
 
 | Tool | Purpose |
 | --- | --- |
-| `tvdoctor_scan` | Start a safe bounded website scan and return a `scan_id` immediately. Optional `keyboard_interactions: true` enables existing restricted Enter/Escape checks. Optional `navigation_restoration` selects `root-only`, `verified-live-only`, or `verified-local` for this request. A `journey` ID requires exact target-bound registration by the trusted host. |
+| `tvdoctor_scan` | Start a bounded website scan. By default it returns a `scan_id` immediately. Pass `wait_ms` for inline findings and `max_depth` to set the path limit. Optional `keyboard_interactions: true` enables existing restricted Enter/Escape checks. Optional `navigation_restoration` selects `root-only`, `verified-live-only`, or `verified-local` for this request. A `journey` ID requires exact target-bound registration by the trusted host. |
 | `tvdoctor_site` | Run the production static-anchor same-origin site scanner on up to three keyboard routes, optionally `explore_spa: true` for bounded, experimental SPA journey discovery. |
 | `tvdoctor_responsive` | Run the production responsive browser audit at mobile, tablet and desktop widths on up to two routes. |
 | `tvdoctor_site_index` | Inspect a site scan's saved route index without exposing route URLs or local paths. |
@@ -160,6 +160,18 @@ URL using a prompt like this one.
 | `tvdoctor_verify_fix` | Independently retest one original supported finding, returning `FIXED`, `REPRODUCED`, or `INCONCLUSIVE`. Requires the original `scan_id`, exact `issue_id`, and `authorized: true`. |
 | `tvdoctor_compare` | Compare two completed, checksum-verified, coverage-compatible web navigation scans from this MCP session. Reports new/no-longer-observed/unchanged findings, severity/confidence changes, focus and transition regressions; missing evidence fails closed. |
 | `tvdoctor_cancel` | Request cancellation of the active scan by ID. |
+
+### Get findings in one call
+
+For an authorized local app, pass the following options to `tvdoctor_scan`.
+
+```json
+{"url":"http://127.0.0.1:5173/","authorized":true,"wait_ms":20000,"navigation_restoration":"verified-local","max_depth":16}
+```
+
+A positive `wait_ms` (up to 20,000) lets the server return the first 25 findings, total count, scan ID, coverage and termination together. If the response is pending, use `tvdoctor_findings` with that ID to continue waiting. Do not start a duplicate scan. Use `offset` to page through additional findings. A timeout leaves the scan running. Cancelling the scan request aborts it.
+
+If navigation stops at `max-depth`, try a larger `max_depth` (1 to 32). The action and time budgets still apply. Keep the depth and restoration settings identical when comparing scans. Treat partial coverage as untested work, even if no issues were returned.
 
 ## Select one reviewed local link
 

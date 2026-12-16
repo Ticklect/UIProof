@@ -8,14 +8,22 @@ known deterministic failure.
 
 ## Run the packaged demo
 
-Install the matched Chromium runtime, then run:
+With Node.js 22.13+ (22.x) or 24 and npm 10 or 11, try the bundled app directly from GitHub.
+
+```sh
+npx --yes https://codeload.github.com/Ticklect/UIProof/tar.gz/main demo
+```
+
+This builds a cached copy under `~/.uiproof/mcp/builds/`, sets up Chromium and runs the local fixture. It leaves the MCP launcher and client registrations alone. Open the printed `report.html` file to inspect the issue. Run the same command again for a fresh report. The optional `uiproof replay` command printed by the CLI requires a separate CLI installation.
+
+If you already have the CLI on your PATH, run
 
 ```sh
 uiproof setup
 uiproof demo
 ```
 
-The proven packaged run completes **6 actions, 1 state, 1 issue**. UIProof finds
+An earlier run recorded **6 actions, 1 state, 1 issue**. A later run used 7 actions. Look for the replay verdict. UIProof finds
 the seeded Home `More info` `remote.reachability` failure and the stored replay
 classifies it as **REPRODUCED**.
 
@@ -41,7 +49,7 @@ The controlled failure is intentionally small and obvious:
 | Remote action | `RIGHT` |
 | Expected target | visible `More info` / `hero-more-info` |
 | Observed target | focus remains on `hero-watch` |
-| Audit result | 6 actions, 1 state, 1 issue |
+| Example audit result | 6 actions, 1 state, 1 issue |
 | Replay result | `REPRODUCED` |
 
 The demo serves the packaged static fixture on a loopback-only ephemeral port
