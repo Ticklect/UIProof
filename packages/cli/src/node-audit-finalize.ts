@@ -322,6 +322,12 @@ export async function finalizeAudit({
         remainingFrontierEntries: navigation.termination.remainingFrontierEntries ?? null,
         remainingCandidateActions: navigation.termination.remainingCandidateActions ?? null,
         deferredStates: navigation.statistics.deferredStates ?? 0,
+        ...(request.inputMode === "keyboard" ? {} : {
+          select: {
+            applied: navigation.graph.actions.filter(a => a.key === "SELECT" && a.actionResult.outcome === "applied").length,
+            unsupported: navigation.graph.actions.filter(a => a.key === "SELECT" && a.actionResult.outcome === "unsupported").length,
+          },
+        }),
       },
     }),
     details: [

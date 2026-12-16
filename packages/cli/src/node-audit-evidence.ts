@@ -26,6 +26,7 @@ import {
 } from "./node-audit-contracts.js";
 import { sequenceForIssue } from "./node-audit-selection.js";
 import { EvidenceCaptureFailure, safeEvidenceFailureReason } from "./node-audit-evidence-failure.js";
+import type { RemoteLink } from "./remote-link.js";
 import { captureContext, type PreparedEvidenceBinding } from "./node-audit-evidence-capture.js";
 import {
   modalOpenRecurrenceReason,
@@ -251,6 +252,7 @@ export async function captureIssue(
   maximumDurationMs = EVIDENCE_CAPTURE_PER_ISSUE_TIMEOUT_MS,
   binding?: PreparedEvidenceBinding,
   signal?: AbortSignal,
+  remoteLink?: RemoteLink,
 ): Promise<CapturedIssue> {
   const sequence = sequenceForIssue(products, sourceIssue);
   const compiled = sourceIssue.reproduction.status === "available" ? compileIssueReplay(sourceIssue) : null;
@@ -283,6 +285,7 @@ export async function captureIssue(
       sourceModal,
       binding,
       signal,
+      remoteLink,
     );
     const driftReason = freshEvidenceDriftReason(sourceIssue, context, sourceModal, sourceOpen);
     if (driftReason !== null) {
@@ -507,6 +510,7 @@ export async function captureIssuesWithinBudget(
   fixtureProfileSelection = false,
   maxIssuesWithFreshEvidence = MAX_ISSUES_WITH_FRESH_EVIDENCE,
   binding?: PreparedEvidenceBinding,
+  remoteLink?: RemoteLink,
 ): Promise<readonly CapturedIssue[]> {
   if (!Number.isSafeInteger(maxIssuesWithFreshEvidence)
     || maxIssuesWithFreshEvidence < 1
@@ -559,6 +563,7 @@ export async function captureIssuesWithinBudget(
           Math.min(EVIDENCE_CAPTURE_PER_ISSUE_TIMEOUT_MS, MAX_EVIDENCE_CAPTURE_DURATION_MS - elapsedMs),
           binding,
           signal,
+          remoteLink,
         );
       } else {
         captured[index] = await capture(store, target, products, issue, createDriver);

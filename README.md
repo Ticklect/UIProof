@@ -118,7 +118,7 @@ UIProof can independently retest eligible cases where keyboard focus escapes a d
 
 [Read a real dashboard scan](docs/dashboard-demo.md) where a hidden button triggered a false alarm and the scanner itself needed fixing.
 
-[See the Jellyfin Web case study](docs/jellyfin-web.md) for a remote navigation path that needed an independent check after a zero-issue scan.
+[See the Jellyfin Web case study](docs/jellyfin-web.md) to see why a remote scan stopped at the server picker and how approving one link let UIProof reach the form.
 
 ## Try the packaged demo
 

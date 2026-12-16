@@ -161,6 +161,49 @@ URL using a prompt like this one.
 | `tvdoctor_compare` | Compare two completed, checksum-verified, coverage-compatible web navigation scans from this MCP session. Reports new/no-longer-observed/unchanged findings, severity/confidence changes, focus and transition regressions; missing evidence fails closed. |
 | `tvdoctor_cancel` | Request cancellation of the active scan by ID. |
 
+## Select one reviewed local link
+
+In a remote scan, inspect `tvdoctor_findings` at `coverage.navigation.select`.
+The `applied` and `unsupported` counts refer to explored Select actions,
+excluding replay. An applied press alone does not establish that the
+destination loaded. Check the observed navigation graph as well.
+
+If the default policy withheld Select on a link without an HTML ID, a user
+can authorize one specific link in a trusted local app. Inspect its event
+handlers first. A hash link can still run arbitrary application code.
+Never authorize an account, payment, submission or destructive action.
+Pass this example to `tvdoctor_scan` for the [Jellyfin fixture](jellyfin-web.md).
+
+```json
+{
+  "url": "http://127.0.0.1:48672/tv/index.html",
+  "authorized": true,
+  "input": "remote",
+  "remote_link": {
+    "from": "#/selectserver",
+    "href": "#/addserver",
+    "label": "Add Server"
+  },
+  "navigation_restoration": "verified-local",
+  "max_actions": 36,
+  "max_duration_ms": 30000,
+  "screenshots": false
+}
+```
+
+The URL must use localhost, 127.0.0.1 or [::1]. Keep the URL free of
+fragments and queries. Use an empty `from` if the source has no hash.
+Otherwise both fragments must be single paths like `#/details` with a
+lowercase letter followed by up to 47 lowercase letters, digits or hyphens.
+The label must match the focused link. This option cannot accompany a journey.
+
+During exploration this policy **restricts Select to the reviewed link**,
+including when replaying the path. UIProof checks the current document,
+focus, label, destination and original DOM element again before pressing.
+Duplicate, hidden or repointed anchors and form controls remain ineligible.
+The option applies to one scan. It does not grant permission to separate
+replay or fix verification calls. Omit it to return to the default policy.
+
 ## Coding-agent workflow
 
 UIProof is designed to act as an independent QA tool for a coding agent. The

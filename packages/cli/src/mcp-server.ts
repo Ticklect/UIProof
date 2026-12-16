@@ -16,6 +16,7 @@ import type { CompiledReplayPlan, ExplorationRestorationMode } from "@tvdoctor/c
 import { canonicalOutputRoot, canonicalRegisteredFile } from "./local-output-paths.js";
 import type { CliOperations, ReplayCommandRequest, TestCommandRequest, TestCommandResult } from "./cli.js";
 import type { SiteScanIndex } from "./site-scan.js";
+import { reviewedRemoteLink, type RemoteLink } from "./remote-link.js";
 import { safeTarget } from "./terminal.js";
 import type { SpaJourneyIssue, SpaJourneyResult, SpaJourneyStep } from "./spa-journey.js";
 import type { ResponsiveScanResult } from "./responsive-scan.js";
@@ -203,6 +204,7 @@ interface ScanJob {
   readonly maxPages: number;
   readonly exploreSpa?: boolean;
   readonly inputMode?: "keyboard" | "remote";
+  readonly remoteLink?: RemoteLink;
   readonly navigationRestoration?: ExplorationRestorationMode;
   readonly maxDurationMs?: number;
   readonly maxActions?: number;
@@ -363,6 +365,11 @@ const TOOL_DEFINITIONS = [
         url: { type: "string", description: "Explicitly authorized HTTP(S) URL, without credentials, query, or fragment." },
         authorized: { type: "boolean", const: true, description: "Confirms permission to test this target." },
         input: { type: "string", enum: ["keyboard", "remote"], default: "keyboard" },
+        remote_link: {
+          type: "object", additionalProperties: false, required: ["from", "href", "label"],
+          description: "Remote only, loopback only. With explicit user approval for one reviewed ID-less hash link, restrict Select to that link. Supply the current hash (empty if absent), href and visible label. Omit for normal policy. Never use for mutations or authentication.",
+          properties: { from: { type: "string" }, href: { type: "string" }, label: { type: "string" } },
+        },
         navigation_restoration: {
           type: "string", enum: ["root-only", "verified-live-only", "verified-local"],
           description: "Optional per-scan restoration (web default: verified-local). Verified modes re-observe live state and fall back to the root on divergence. Physical replay keys still count toward the action budget.",
@@ -776,7 +783,7 @@ export class TvDoctorMcpServer {
   }
 
   async #startScan(args: JsonObject, requestId: JsonId): Promise<JsonObject> {
-    if (!noUnexpectedKeys(args, ["url", "authorized", "input", "navigation_restoration", "keyboard_interactions", "journey", "max_duration_ms", "max_actions", "screenshots"])) {
+    if (!noUnexpectedKeys(args, ["url", "authorized", "input", "navigation_restoration", "remote_link", "keyboard_interactions", "journey", "max_duration_ms", "max_actions", "screenshots"])) {
       return toolFailure("invalid-arguments", "Unknown scan argument.");
     }
     if (args["authorized"] !== true) {
@@ -791,6 +798,11 @@ export class TvDoctorMcpServer {
     }
     if (args["input"] !== undefined && args["input"] !== "keyboard" && args["input"] !== "remote") {
       return toolFailure("invalid-arguments", "input must be keyboard or remote.");
+    }
+    const remoteLink = reviewedRemoteLink(args["remote_link"], url);
+    if (args["remote_link"] !== undefined
+      && (remoteLink === null || args["input"] !== "remote" || args["journey"] !== undefined)) {
+      return toolFailure("invalid-arguments", "remote_link requires remote input, a loopback URL, no journey, and a reviewed {from, href, label} with simple #/route fragments.");
     }
     const navigationRestoration = args["navigation_restoration"];
     if (navigationRestoration !== undefined && navigationRestoration !== "root-only"
@@ -841,6 +853,7 @@ export class TvDoctorMcpServer {
     const job: ScanJob = {
       id, kind: "scan", directory, origin: url.origin, target, maxPages: 1,
       inputMode: mode, maxDurationMs: duration, maxActions: actions, screenshots,
+      ...(remoteLink === null ? {} : { remoteLink }),
       ...(navigationRestoration === undefined ? {} : { navigationRestoration }),
       controller, startedAt: (this.#options.now?.() ?? new Date()).toISOString(),
       status: "pending", result: null, reportPath: null, reportSha256: null, reportByteLength: null,
@@ -1005,8 +1018,11 @@ export class TvDoctorMcpServer {
           ...operations,
           replayIssue: operations.replayIssue,
           async testTarget(request: TestCommandRequest) {
-            result = await scanOperation(job.navigationRestoration === undefined
-              ? request : { ...request, navigationRestoration: job.navigationRestoration });
+            result = await scanOperation({
+              ...request,
+              ...(job.remoteLink === undefined ? {} : { remoteLink: job.remoteLink }),
+              ...(job.navigationRestoration === undefined ? {} : { navigationRestoration: job.navigationRestoration }),
+            });
             return result;
           },
         },
@@ -1932,6 +1948,7 @@ export class TvDoctorMcpServer {
     const sameConfiguration = baselineJob.target === currentJob.target
       && baselineJob.origin === currentJob.origin
       && baselineJob.inputMode === currentJob.inputMode
+      && JSON.stringify(baselineJob.remoteLink) === JSON.stringify(currentJob.remoteLink)
       && baselineJob.navigationRestoration === currentJob.navigationRestoration
       && baselineJob.maxDurationMs === currentJob.maxDurationMs
       && baselineJob.maxActions === currentJob.maxActions
@@ -2832,6 +2849,13 @@ export class TvDoctorMcpServer {
           remaining_frontier_entries: navigation.remainingFrontierEntries,
           remaining_candidate_actions: navigation.remainingCandidateActions,
           deferred_states: navigation.deferredStates,
+          ...(navigation.select === undefined ? {} : {
+            select: {
+              policy: job.remoteLink === undefined ? "default" : "reviewed-link",
+              applied: navigation.select.applied,
+              unsupported: navigation.select.unsupported,
+            },
+          }),
         },
       },
       total_issues: report.issues.length,

@@ -763,6 +763,33 @@ describe("UIProof MCP JSON-RPC 2.0", () => {
     } finally { server.close(); }
   });
 
+  it("binds remote_link to one local remote scan and keeps its label private", async () => {
+    const { server, calls } = await makeServer();
+    const link = { from: "#/picker", href: "#/details", label: "Private details" };
+    try {
+      for (const changes of [
+        { input: "keyboard" }, { url: "https://example.org/" }, { journey: "saved" },
+        ...[null, true, { ...link, extra: true }, { ...link, label: "Delete account" },
+          ...["#/checkout", "#/sign-out", "#/delete", "#/buy", "#/details?x", "#/a%2fb", "//other", "#/picker"]
+            .map(href => ({ ...link, href }))].map(remote_link => ({ remote_link })),
+      ]) {
+        const rejected = await call(server, "tvdoctor_scan", {
+          url: target, authorized: true, input: "remote", remote_link: link, ...changes,
+        });
+        expect(rejected.data).toMatchObject({ code: "invalid-arguments" });
+      }
+      const id = await start(server, { input: "remote", remote_link: link });
+      const result = await settle(server, id);
+      expect(JSON.stringify(result)).not.toContain(link.label);
+      expect(calls[0]).toMatchObject({ remoteLink: link });
+      const ordinary = await start(server, { input: "remote" });
+      await settle(server, ordinary);
+      expect(calls[1]).not.toHaveProperty("remoteLink");
+      const compare = await call(server, "tvdoctor_compare", { baseline_scan_id: id, current_scan_id: ordinary });
+      expect(compare.data).toMatchObject({ reason: "test-conditions-differ" });
+    } finally { server.close(); }
+  });
+
   it("passes verified restoration to the scan without changing other agent requests", async () => {
     const { server, calls } = await makeServer();
     try {

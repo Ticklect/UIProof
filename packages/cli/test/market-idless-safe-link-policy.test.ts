@@ -10,7 +10,7 @@ import {
 import { sanitiseSnapshotUrl, type PlaywrightWebDriver } from "@tvdoctor/driver-web";
 import { keyboardActionsForState, safeKeyboardDriver } from "../src/keyboard-actions.js";
 import { createSafeExplorationDriver, idlessFocusedSafeLink } from "../src/node-audit-navigation.js";
-import { createSafeLinkNavigationDriver } from "../src/web-safe-link-runtime.js";
+import { createSafeLinkNavigationDriver, restrictRemoteSelect } from "../src/web-safe-link-runtime.js";
 
 const observerFactory = vi.hoisted(() => vi.fn());
 vi.mock("@tvdoctor/driver-web", async (importOriginal) => ({
@@ -292,4 +292,36 @@ describe("strict opt-in ID-less safe-link policy", () => {
       confidence: "heuristic", reproduction: { status: "unavailable" },
     });
   });
+});
+
+describe("reviewed remote hash navigation", () => {
+  const linkPolicy = { from: "", href: "#/guide", label: NAME };
+  function reviewed(h: Harness) {
+    return restrictRemoteSelect(createSafeExplorationDriver(h.browser), h.browser, URL, linkPolicy);
+  }
+  it("requires opt-in and rechecks the original anchor before Select", async () => {
+    const h = harness();
+    for (const live of h.live) live.href = linkPolicy.href;
+    expect((await createSafeExplorationDriver(h.browser).press("SELECT")).outcome).toBe("unsupported");
+    expect((await reviewed(h).press("SELECT")).outcome).toBe("applied");
+    expect(h.pressed).toHaveBeenCalledTimes(1);
+  });
+  it.each(["source", "redirect", "label", "swapped", "duplicate", "form", "button", "truncated"])(
+    "withholds Select on %s without falling back to button activation", async (scenario) => {
+      const h = harness();
+      for (const live of h.live) live.href = linkPolicy.href;
+      if (scenario === "source") h.setRawUrl(URL + "#/other");
+      if (scenario === "redirect") h.changeRawAfterSnapshot(1, URL + "#/other");
+      if (scenario === "label") h.live.forEach(item => { item.name = "Other"; });
+      if (scenario === "swapped") h.live.slice(1).forEach(item => { item.href = "#/delete"; });
+      if (scenario === "duplicate") h.setSnapshots([snap({ children: [parent([link(), link()])] })]);
+      if (scenario === "form") h.setSnapshots([snap({ children: [parent([link()], { role: "form" })] })]);
+      if (scenario === "truncated") h.setSnapshots([snap({ truncate: true })]);
+      if (scenario === "button") h.setSnapshots([snap({
+        focus: { role: "button", stableId: "ok", name: "Connect" },
+        children: [parent([link({ stableId: "ok", role: "button", name: "Connect" })])],
+      })]);
+      expect((await reviewed(h).press("SELECT")).outcome).toBe("unsupported");
+      expect(h.pressed).not.toHaveBeenCalled();
+    });
 });
