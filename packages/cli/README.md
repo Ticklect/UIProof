@@ -5,6 +5,8 @@ agent fixes. The agent inspects findings and changes your application code.
 UIProof scans the running browser, records evidence, and independently
 retests supported original findings.
 
+The MCP server needs Playwright at runtime to launch Chromium, send keyboard and remote inputs, capture evidence and replay reported bugs. Reading saved findings does not launch a browser.
+
 ## Connect your coding agent
 
 From the UIProof source checkout, use Node 22.13+ or 24 and run these commands.

@@ -41,6 +41,8 @@ npx --yes https://codeload.github.com/Ticklect/UIProof/tar.gz/main codex
 
 This runs source from GitHub, builds a local copy under `~/.uiproof/mcp`, installs Chromium and checks that the MCP server responds. UIProof is not published to npm yet. Append `--dry-run` to preview the targets. [Setup, updates and removal](docs/mcp-server.md#install-and-connect)
 
+The MCP server needs Playwright at runtime to launch Chromium, send keyboard and remote inputs, capture evidence and replay reported bugs. Reading saved findings does not launch a browser.
+
 <details>
 <summary>Manual setup for a source checkout</summary>
 

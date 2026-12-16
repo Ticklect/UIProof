@@ -353,9 +353,20 @@ const WAIT_MS = {
   description: "Wait up to this many milliseconds for the scan to finish. On timeout retry with the same scan_id if pending. This never extends or cancels the scan.",
 } as const;
 
+// Live browser actions can trigger application-side effects even with navigation guards.
+const LIVE_BROWSER = {
+  readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true,
+} as const;
+
+// Includes comparison, which uses temporary copies and leaves the source scans intact.
+const LOCAL_READ = {
+  readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+} as const;
+
 const TOOL_DEFINITIONS = [
   {
     name: "tvdoctor_scan",
+    annotations: LIVE_BROWSER,
     description: "Start a bounded authorized web UI scan. Use input=remote for TV D-pad navigation. Keyboard defaults to Tab/Shift+Tab only; keyboard_interactions:true opts into policy-checked Enter/Escape. Optional journey is a trusted host-registered ID bound to this exact target, never a path. Returns scan_id. Call tvdoctor_findings with wait_ms=15000 for results or tvdoctor_status for status only. Redacts saved target to origin.",
     inputSchema: {
       type: "object",
@@ -384,6 +395,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_site",
+    annotations: LIVE_BROWSER,
     description: "Start a bounded same-origin site scan. Optional explore_spa enables experimental reversible UI-state traversal, separately recording observed/deferred states. Inspect results with tvdoctor_site_index.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["url", "authorized"],
@@ -400,6 +412,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_responsive",
+    annotations: LIVE_BROWSER,
     description: "Start the production responsive scanner at mobile/tablet/desktop viewports for up to two safe routes. Returns scan_id; all geometry findings are review-only.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["url", "authorized"],
@@ -412,6 +425,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_site_index",
+    annotations: LOCAL_READ,
     description: "Read a bounded, privacy-safe route index from a finished site scan. Route URLs and local file paths are omitted.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],
@@ -423,6 +437,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_responsive_index",
+    annotations: LOCAL_READ,
     description: "Read bounded viewport/page evidence and review-only layout findings from a finished responsive scan, without raw page content.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],
@@ -434,6 +449,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_status",
+    annotations: LOCAL_READ,
     description: "Check a session scan and its next_tool. Use wait_ms for a bounded wait. A pending or partial scan cannot establish a clean result.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],
@@ -442,6 +458,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_findings",
+    annotations: LOCAL_READ,
     description: "List bounded, structured issue metadata from a completed or partial scan, without private page content. Includes coverage and termination. Use wait_ms=15000 to wait for results. A pending response is not a clean scan.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],
@@ -453,6 +470,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_triage",
+    annotations: LOCAL_READ,
     description: "Summarize the highest-priority original findings from one completed, session-owned single-page scan. Revalidates sealed report and bounded evidence integrity; returns no screenshot bytes or filesystem paths. VERIFIED describes original evidence only, never an independently FIXED result. Use tvdoctor_verify_fix to prove a supported fix. Optional detail=compact returns lean per-finding fields without evidence/artifact lists; limit/offset page the prioritized findings (default limit 12, bounded inspection cap 100).",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],
@@ -466,6 +484,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_evidence",
+    annotations: LOCAL_READ,
     description: "List evidence descriptors or fetch one screenshot/text artifact owned by this scan. Content is sensitive and requires explicit acknowledgment.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],
@@ -480,6 +499,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_issue_details",
+    annotations: LOCAL_READ,
     description: "Inspect one exact owned issue: validated deterministic keyboard replay keypresses, or bounded SPA checkpoints, or responsive review geometry. Returns no private DOM text, route URLs or file paths. Heuristics are never presented as proven bugs.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id", "issue_id"],
@@ -491,6 +511,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_replay",
+    annotations: LIVE_BROWSER,
     description: "Replay the original deterministic navigation sequence for diagnostics. Reuse the original host-registered journey ID when present; paths are never accepted. Legacy fixed/reproduced describes saved transitions, not general rule-specific proof. SPA/responsive reviews unsupported. Requires authorized:true.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id", "issue_id", "authorized"],
@@ -503,6 +524,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_verify_fix",
+    annotations: LIVE_BROWSER,
     description: "Independently retest supported modal keyboard failures: focus-escape, source-proven Tab-focus-loss, or source-proven modal-open-focus-not-transferred with compiler-validated opener/modal identity and original SELECT action. Arbitrary SELECT is not accepted. Requires original sealed report, authorized:true and matching registered journey ID when used. Other rules and heuristic SPA/responsive reviews remain INCONCLUSIVE.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id", "issue_id", "authorized"],
@@ -516,6 +538,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_compare",
+    annotations: LOCAL_READ,
     description: "Compare two completed, compatible single-page web navigation scans from this MCP session. Reports new, no-longer-observed and unchanged finding identities, severity/confidence changes and focus/transition regressions. No-longer-observed does NOT establish a verified fix. Refuses incomplete coverage or changed test conditions; failed-closed comparison is inconclusive.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["baseline_scan_id", "current_scan_id"],
@@ -524,6 +547,9 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tvdoctor_cancel",
+    annotations: {
+      readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false,
+    },
     description: "Request cancellation of a running scan; check tvdoctor_status for final partial/cancelled state.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["scan_id"],

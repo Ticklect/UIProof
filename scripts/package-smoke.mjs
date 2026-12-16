@@ -1497,6 +1497,13 @@ async function main() {
         listing.result.tools.some((entry) => entry?.name === name))) {
       throw new Error("Installed UIProof MCP stdio initialization or advertised tools are incomplete.");
     }
+    for (const tool of listing.result.tools) {
+      for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
+        if (typeof tool?.annotations?.[hint] !== "boolean") {
+          throw new Error(`Installed MCP tool ${tool?.name} must advertise a boolean ${hint}.`);
+        }
+      }
+    }
     process.stdout.write("installed source browser scan/site/responsive/export and MCP shim: PASS\n");
     const guidedStart = runInstalledShimWithStatuses(consumerCliPath, ["start"], [2], { cwd: consumerDirectory });
     if (!guidedStart.stderr.includes("requires an interactive terminal")) {
