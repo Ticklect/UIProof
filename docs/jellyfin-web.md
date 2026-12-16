@@ -1,6 +1,6 @@
 # What a zero-issue scan missed in Jellyfin Web
 
-**UIProof never opened the Add Server form.** All four scans of Jellyfin Web
+**The original scans never opened the Add Server form.** All four scans of Jellyfin Web
 10.11.5 reported zero issues on the empty server picker. Both TV scans
 marked Select as unsupported, so we checked that path separately in Chromium.
 
@@ -13,7 +13,33 @@ contains an applied transition for the action the user cares about. Here,
 the graph recorded Select without sending a key. The form remained untested
 until the independent check.
 
-## What UIProof recorded
+## Follow-up with one reviewed link
+
+We repeated the TV scans on the same local Jellyfin Web build after adding
+[reviewed link selection](mcp-server.md#select-one-reviewed-local-link) to
+UIProof. The picker uses a link without an HTML ID. We authorized only
+`{"from":"#/selectserver","href":"#/addserver","label":"Add Server"}`.
+The two default runs used the same updated scanner with that option omitted.
+
+| Select policy | Restoration | Screens | Focus states | Transitions | Physical actions | Select applied / unsupported | Remaining entries / actions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default | root-only | 1 | 1 | 6 | 5 | 0 / 1 | 0 / 0 |
+| Default | verified-local | 1 | 1 | 6 | 5 | 0 / 1 | 0 / 0 |
+| Reviewed link | root-only | 2 | 4 | 18 | 34 | 1 / 2 | 1 / 6 |
+| Reviewed link | verified-local | 2 | 5 | 22 | 34 | 1 / 2 | 2 / 8 |
+
+**All four follow-up scans were partial.** The default runs exhausted the
+available queue with Select unsupported. Both reviewed runs opened the form
+and stopped at the action budget. They recorded 34 physical presses and two
+unsupported Select attempts under the 36-action limit. No issue was reported.
+
+Both reviewed runs observed the same screen keys. Verified-local included
+every root-only focus and transition key plus one more focus state and four
+more transitions. Replay and exploration share the budget. The runs left
+different work outstanding, so these counts describe only what each observed.
+No server address was submitted and no backend was used.
+
+## What UIProof recorded originally
 
 Real-app test on Windows with UIProof [25868e4](https://github.com/Ticklect/UIProof/commit/25868e48329fc85808f779159c2522b0edaad25c)
 (MCP 0.1.0), Node 24.18.0, Playwright 1.63.0 and Chromium 153.0.8010.12
@@ -103,7 +129,7 @@ Escape left the form open. Without an established desktop Escape requirement
 that difference alone does not establish a defect.
 
 **Scope ends at the empty form.** No server address was entered or submitted.
-The scan did not exercise the form, and the independent checks covered only
+The original scans did not exercise the form, and the independent checks covered only
 the sequences above. Server discovery with real results, sign-in, libraries,
 playback and physical TV hardware remain untested. No Jellyfin defect was
 confirmed and no fix was applied.

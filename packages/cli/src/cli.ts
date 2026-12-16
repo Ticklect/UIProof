@@ -147,6 +147,8 @@ export interface TestCommandRequest {
   readonly maxDurationMs?: number;
   /** Explicit navigation traversal ceilings; unrelated diagnostic packs keep their budgets. */
   readonly navigationBudgets?: Partial<ExplorationBudgets>;
+  /** Restrict remote Select to one user-reviewed local hash link. */
+  readonly remoteLink?: import("./remote-link.js").RemoteLink;
   /** Per-scan override for an explicitly selected verified web restoration mode. */
   readonly navigationRestoration?: ExplorationRestorationMode;
   /** Preserve individually reachable carousel/list cells during navigation. */
@@ -188,6 +190,7 @@ export interface TestCommandResult {
     readonly remainingFrontierEntries: number | null;
     readonly remainingCandidateActions: number | null;
     readonly deferredStates: number;
+    readonly select?: { readonly applied: number; readonly unsupported: number };
   };
 }
 

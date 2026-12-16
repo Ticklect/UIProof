@@ -83,7 +83,7 @@ createStreamingAuditPointerProbe,
 createWebAuditHooks,
 } from "./web-audit-hooks.js";
 import { independentlyReobserveWebKeyboardErrors,WebKeyboardRuntimeWitnesses,type WebKeyboardRuntimeResult } from "./web-keyboard-runtime.js";
-import { createSafeLinkNavigationDriver } from "./web-safe-link-runtime.js";
+import { createSafeLinkNavigationDriver, restrictRemoteSelect } from "./web-safe-link-runtime.js";
 import { recordedVideoSidecar,videoBundleOptions,videoDetails } from "./web-session-video.js";
 
 class ProjectContentUnprovenError extends Error {
@@ -348,7 +348,10 @@ export async function runAudit(
           browser: driver, safeKeyboard: keyboardExplorationDriver,
           policyDriver: explorationDriver, issues: safeLinkIssues,
         })
-        : useKeyboardInteractions ? keyboardExplorationDriver : explorationDriver;
+        : useKeyboardInteractions ? keyboardExplorationDriver
+        : request.inputMode === undefined && request.remoteLink !== undefined
+          ? restrictRemoteSelect(explorationDriver, driver, request.target, request.remoteLink)
+          : explorationDriver;
       navigation = await explore(chosenDriver, {
         profile: request.mode,
         ...(request.inputMode === "keyboard" ? {
@@ -552,6 +555,7 @@ export async function runAudit(
       ? MAX_DEEP_ISSUES_WITH_FRESH_EVIDENCE
       : MAX_ISSUES_WITH_FRESH_EVIDENCE,
     preparedBinding,
+    request.remoteLink,
   );
   const capturedWithClips = await attachIssueReplayVideos(store, captured, request, budgetedDriver);
   const evidenceGenerationMs = Math.max(0, performance.now() - evidenceStartedAt);

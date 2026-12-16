@@ -1,6 +1,8 @@
 import { sanitiseSnapshotUrl, type PlaywrightWebDriver, type WebLogEntry } from "@tvdoctor/driver-web";
 import type { ActionResult, RemoteKey, StateSnapshot } from "@tvdoctor/protocol";
 import { EVIDENCE_CAPTURE_PER_ISSUE_TIMEOUT_MS } from "./node-audit-contracts.js";
+import { restrictRemoteSelect } from "./web-safe-link-runtime.js";
+import type { RemoteLink } from "./remote-link.js";
 import { createSafeExplorationDriver } from "./node-audit-navigation.js";
 import { validatePreparedJourneyReady } from "./node-audit-project-readiness.js";
 import { EvidenceCaptureFailure } from "./node-audit-evidence-failure.js";
@@ -173,6 +175,7 @@ export async function captureContext(
   originalModalFocus: ModalSourceWitness | null = null,
   binding?: PreparedEvidenceBinding,
   parentSignal?: AbortSignal,
+  remoteLink?: RemoteLink,
 ): Promise<{
   readonly before: StateSnapshot;
   readonly after: StateSnapshot;
@@ -186,7 +189,8 @@ export async function captureContext(
   // Use the same per-press semantic SELECT guard as exploration. It captures a
   // fresh focus snapshot and refuses an ambiguous or unsafe activation before
   // forwarding the key to the browser, including during setup replay.
-  const safeDriver = createSafeExplorationDriver(driver, { fixtureProfileSelection });
+  const guarded = createSafeExplorationDriver(driver, { fixtureProfileSelection });
+  const safeDriver = remoteLink === undefined ? guarded : restrictRemoteSelect(guarded, driver, target, remoteLink);
   try {
     // Include binding validation in the driver lifecycle finally block: a
     // rejected binding must retire an existing pooled session too.

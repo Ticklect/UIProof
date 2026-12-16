@@ -6,6 +6,7 @@ import {
   type SafeLinkDocumentFailureFinding,
 } from "@tvdoctor/driver-web";
 import type { ActionResult, DriverOperationOptions, TVDoctorDriver, TVDoctorIssue } from "@tvdoctor/protocol";
+import { reviewedRemoteLink, type RemoteLink } from "./remote-link.js";
 import { idlessFocusedSafeLink } from "./node-audit-navigation.js";
 
 function withheld(): ActionResult {
@@ -74,18 +75,20 @@ async function inspectLiveIdlessLink(handle: {
       ancestor = parent;
     }
     if (ancestor !== null || cursor !== reference.parents.length) return null;
+    if (href.startsWith("#") && (element.href !== location.href.split("#")[0] + href
+      || document.querySelector("base[target]") !== null || element.onclick !== null
+      || element.closest("dialog,[role=dialog],[role=alertdialog],[contenteditable]") !== null)) return null;
     return { href, name, parents: path.join("/") };
   });
 }
 
 /**
- * The normal safeKeyboard policy intentionally excludes ID-less controls.
- * Only this explicitly opt-in safe-link wrapper can reach its narrow exception,
- * AFTER a complete semantic witness and the independent live href observer.
+ * Pin the original anchor for both opt-in policies. Document navigation needs
+ * an observer. Reviewed remote navigation needs an exact same-document match.
  */
 async function pressIdlessSafeLink(
   browser: PlaywrightWebDriver,
-  issues: TVDoctorIssue[],
+  policy: { issues: TVDoctorIssue[] } | { reviewed: RemoteLink },
   originalRawUrl: string,
   operation?: DriverOperationOptions,
 ): Promise<ActionResult> {
@@ -117,8 +120,10 @@ async function pressIdlessSafeLink(
     const original = await inspectLiveIdlessLink(handle).catch(() => null);
     if (original === null || original.name !== semantic.name
       || page.url() !== originalRawUrl) return withheld();
-    observer = await observeSafeFocusedLinkDocumentFailure(page).catch(() => null);
-    if (observer === null || page.url() !== originalRawUrl) return withheld();
+    if ("issues" in policy) {
+      observer = await observeSafeFocusedLinkDocumentFailure(page).catch(() => null);
+      if (observer === null || page.url() !== originalRawUrl) return withheld();
+    } else if (original.href !== policy.reviewed.href || original.name !== policy.reviewed.label) return withheld();
     const current = await browser.snapshot(operation);
     const currentSemantic = idlessFocusedSafeLink(current);
     if (current.location.status !== "available" || current.location.value !== expectedLocation
@@ -130,8 +135,10 @@ async function pressIdlessSafeLink(
       || latest.parents !== original.parents || page.url() !== originalRawUrl) return withheld();
     operation?.signal?.throwIfAborted();
     // The pinned DOM node has not been replaced, reparented or repointed,
-    // and the live observer rejected unsafe hrefs, queries and redirects.
+    // and the destination passed the document observer or exact reviewed hash check.
     const result = await browser.press("SELECT", operation);
+    if (observer === null || !("issues" in policy)) return result;
+    const { issues } = policy;
     const witness = observer.finish({ key: "SELECT", outcome: result.outcome });
     if (witness !== null) {
       const issue = reviewIssue(witness, observerIdentity(observer));
@@ -145,6 +152,23 @@ async function pressIdlessSafeLink(
     observer?.dispose();
     await handle.dispose().catch(() => undefined);
   }
+}
+
+/** In reviewed mode no other SELECT may fall back to normal button activation. */
+export function restrictRemoteSelect(
+  driver: TVDoctorDriver, browser: PlaywrightWebDriver, target: string, link: RemoteLink,
+): TVDoctorDriver {
+  const source = new URL(target);
+  const reviewed = reviewedRemoteLink(link, source);
+  return {
+    ...driver,
+    async press(key, operation) {
+      if (key !== "SELECT") return driver.press(key, operation);
+      operation?.signal?.throwIfAborted();
+      if (reviewed === null || browser.getPage().url() !== source.href + reviewed.from) return withheld();
+      return pressIdlessSafeLink(browser, { reviewed }, source.href + reviewed.from, operation);
+    },
+  };
 }
 
 function reviewIssue(witness: SafeLinkDocumentFailureFinding, sourceIdentityHmac?: string | null): TVDoctorIssue {
@@ -205,7 +229,7 @@ export function createSafeLinkNavigationDriver(options: {
         if (browser.getPage().url() !== initialRawUrl
           || initial.location.status !== "available"
           || initial.location.value !== sanitiseSnapshotUrl(initialRawUrl)) return withheld();
-        return pressIdlessSafeLink(browser, issues, initialRawUrl, operation);
+        return pressIdlessSafeLink(browser, { issues }, initialRawUrl, operation);
       }
       // Even when a semantic snapshot says "link", a live href may have been
       // changed by the app. If validation fails, original button policy wins.
