@@ -626,13 +626,26 @@ describe("UIProof MCP JSON-RPC 2.0", () => {
     });
     expect(await server.handle({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
     const listed = await server.handle({ jsonrpc: "2.0", id: "list", method: "tools/list", params: {} });
-    const result = listed?.result as { tools: { name: string; inputSchema: unknown }[] };
+    const result = listed?.result as { tools: { name: string; inputSchema: unknown; annotations: unknown }[] };
     expect(result.tools.map((tool) => tool.name)).toEqual([
       "tvdoctor_scan", "tvdoctor_site", "tvdoctor_responsive",
       "tvdoctor_site_index", "tvdoctor_responsive_index",
       "tvdoctor_status", "tvdoctor_findings", "tvdoctor_triage", "tvdoctor_evidence", "tvdoctor_issue_details", "tvdoctor_replay", "tvdoctor_verify_fix", "tvdoctor_compare", "tvdoctor_cancel",
     ]);
     expect(result.tools.every((tool) => tool.inputSchema !== undefined)).toBe(true);
+    const liveTools = new Set([
+      "tvdoctor_scan", "tvdoctor_site", "tvdoctor_responsive", "tvdoctor_replay", "tvdoctor_verify_fix",
+    ]);
+    for (const { name, annotations } of result.tools) {
+      const live = liveTools.has(name);
+      const cancels = name === "tvdoctor_cancel";
+      expect(annotations, name).toMatchObject({
+        readOnlyHint: !live && !cancels,
+        destructiveHint: live || cancels,
+        idempotentHint: !live,
+        openWorldHint: live,
+      });
+    }
     expect(await server.handle({ jsonrpc: "2.0", id: 3, method: "unknown" }))
       .toMatchObject({ error: { code: -32601 } });
     expect(await server.handle({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "x", arguments: [] } }))
