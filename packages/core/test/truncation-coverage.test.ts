@@ -12,7 +12,7 @@ import {
 } from "@tvdoctor/protocol";
 import { describe, expect, it } from "vitest";
 
-import { createNavigationFocusGraphV2, explore } from "../src/index.js";
+import { createNavigationFocusGraph, createNavigationFocusGraphV2, explore } from "../src/index.js";
 import { computeSnapshotFingerprint, createExplorationCoverageRecorder } from "../src/fingerprint.js";
 
 type Focus = "A" | "B";
