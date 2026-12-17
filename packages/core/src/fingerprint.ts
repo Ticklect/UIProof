@@ -13,7 +13,20 @@ import { HASH32_FIRST_SEED, HASH32_SECOND_SEED, hash32 } from "./hash32.js";
  * Unknown truncation causes are conservatively treated as structural.
  */
 function omittedUiTreeReasons(snapshot: StateSnapshot): readonly string[] {
-  const metadata = (snapshot as StateSnapshot & { readonly uiTreeMetadata?: unknown }).uiTreeMetadata;
+  const { uiTreeMetadata: metadata, hierarchyMetadata } = snapshot as StateSnapshot & {
+    readonly uiTreeMetadata?: unknown;
+    readonly hierarchyMetadata?: unknown;
+  };
+  if (typeof hierarchyMetadata === "object" && hierarchyMetadata !== null
+    && "status" in hierarchyMetadata && hierarchyMetadata.status === "available"
+    && "value" in hierarchyMetadata) {
+    const android = hierarchyMetadata.value;
+    if (typeof android === "object" && android !== null
+      && "targetWindowActive" in android && android.targetWindowActive === true
+      && "truncated" in android && android.truncated === true) {
+      return ["android-hierarchy"];
+    }
+  }
   if (typeof metadata !== "object" || metadata === null
     || !("status" in metadata) || metadata.status !== "available"
     || !("value" in metadata)) return [];
