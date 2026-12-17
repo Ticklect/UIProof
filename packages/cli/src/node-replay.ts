@@ -290,6 +290,14 @@ export interface NodeReplayDependencies {
   readonly withDemoFixtureServer?: <T>(run: (target: string) => Promise<T>) => Promise<T>;
 }
 
+class ReplayIssueNotFoundError extends Error {
+  readonly code = "UIPROOF_REPLAY_ISSUE_NOT_FOUND";
+
+  constructor() {
+    super("The issue ID was not found in this report.");
+  }
+}
+
 async function replayIssue(
   request: ReplayCommandRequest,
   createDriver: () => ReplayCliDriver,
@@ -304,11 +312,11 @@ async function replayIssue(
       `The installed replay host cannot run platform ${terminalText(report.target.platform)}.`,
     );
   }
-  const issue = oneMatch(
-    report.issues,
-    (candidate) => candidate.id === request.issueId,
-    `issue with id ${terminalText(request.issueId)}`,
-  );
+  // The validated report guarantees unique issue IDs.
+  const issue = report.issues.find((candidate) => candidate.id === request.issueId);
+  if (issue === undefined) {
+    throw new ReplayIssueNotFoundError();
+  }
   if (replayConfidence(issue) !== "deterministic") {
     throw new TypeError(
       "CLI replay supports only deterministic issues with deterministic reproductions.",

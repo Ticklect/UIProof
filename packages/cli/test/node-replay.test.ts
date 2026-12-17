@@ -14,6 +14,7 @@ import {
   type TVDoctorDriver,
   type TVDoctorReportV1,
 } from "@tvdoctor/protocol";
+import { EXIT_CODES, runCli } from "../src/cli.js";
 import { createNodeCliOperations } from "../src/node-replay.js";
 import {
   REPLAY_TARGET_OVERRIDE_ENVIRONMENT_KEY,
@@ -309,6 +310,54 @@ async function writeReport(value: unknown): Promise<string> {
   return path;
 }
 
+describe("installed-style replay refusal diagnostics", () => {
+  it.each([
+    ["unknown issue", "The issue ID was not found in this report. Run uiproof findings --report PATH to check the IDs, then retry."],
+    ["missing report", "The report file was not found. Check --report and try again."],
+    ["truncated JSON", "The replay report is unreadable or incompatible. Check --report points to a valid UIProof V1 JSON report."],
+    ["incompatible report", "The replay report is unreadable or incompatible. Check --report points to a valid UIProof V1 JSON report."],
+  ])("rejects %s before resolving a driver", async (scenario, message) => {
+    const directory = await mkdtemp(join(tmpdir(), "tvdoctor replay diagnostics "));
+    const reportPath = join(directory, "report.json");
+    if (scenario === "unknown issue") {
+      await writeFile(reportPath, JSON.stringify(report()), "utf8");
+    } else if (scenario === "truncated JSON") {
+      await writeFile(reportPath, '{"target":', "utf8");
+    } else if (scenario === "incompatible report") {
+      await writeFile(reportPath, JSON.stringify({ ...report(), schemaVersion: "unsupported-report-schema" }), "utf8");
+    }
+    const calls: string[] = [];
+    const unexpected = (name: string): never => {
+      calls.push(name);
+      throw new Error("Unexpected runtime work");
+    };
+    const operations = createNodeCliOperations({
+      createDriver: () => unexpected("web"),
+      createAuditDriver: () => unexpected("audit"),
+      createAndroidDriver: () => unexpected("android"),
+      withDemoFixtureServer: async () => unexpected("demo"),
+    });
+    let stdout = "";
+    let stderr = "";
+    const issueId = scenario === "unknown issue" ? "MISSING.report.timeout-issue" : ISSUE_ID;
+    const exit = await runCli(["replay", issueId, "--report", reportPath], {
+      environment: { nodeVersion: process.version, platform: process.platform, architecture: process.arch },
+      operations,
+      runtimeProbe: async () => unexpected("probe"),
+      runtimeSetup: async () => unexpected("setup"),
+      io: {
+        writeStdout: (part) => { stdout += part; },
+        writeStderr: (part) => { stderr += part; },
+      },
+    });
+    expect(calls).toEqual([]);
+    expect(exit).toBe(EXIT_CODES.replayError);
+    expect(exit).toBe(4);
+    expect(stdout).toContain("Status: ERROR");
+    expect(stdout).not.toMatch(/Launch|Checkpoint|REPRODUCED|FIXED/u);
+    expect(stderr.trim()).toBe("Replay failed: " + message);
+  });
+});
 describe("Node replay operation", () => {
   it("rejects a changed or missing protected-content landmark before creating the browser", async () => {
     const { reportPath, journeyPath } = await authenticatedReplayReport(authenticatedJourney());
@@ -744,7 +793,7 @@ describe("Node replay operation", () => {
 
     const reportPath = await writeReport(report());
     await expect(operation.replayIssue({ issueId: "TVDOCTOR-NAV-UNKNOWN", reportPath }))
-      .rejects.toThrow("Expected exactly one issue");
+      .rejects.toMatchObject({ code: "UIPROOF_REPLAY_ISSUE_NOT_FOUND" });
     expect(constructions).toBe(0);
   });
 });
