@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { createNavigationFocusGraph, createNavigationFocusGraphV2, explore } from "../src/index.js";
-import { computeSnapshotFingerprint, createExplorationCoverageRecorder } from "../src/fingerprint.js";
+import { computeSnapshotFingerprint } from "../src/fingerprint.js";
 
 type Focus = "A" | "B";
 type TruncationReason = "captured-nodes" | "scanned-nodes" | "depth" | "text";
