@@ -1123,6 +1123,9 @@ function errorCode(error: unknown): string | undefined {
 function classifyCliError(error: unknown, activity: "audit" | "replay" | "doctor"): string {
   const raw = error instanceof Error ? error.message : String(error);
   const code = errorCode(error);
+  if (activity === "replay" && code === "UIPROOF_REPLAY_ISSUE_NOT_FOUND") {
+    return "The issue ID was not found in this report. Run uiproof findings --report PATH to check the IDs, then retry.";
+  }
   if (code === "ENOENT") {
     return activity === "replay"
       ? "The report file was not found. Check --report and try again."

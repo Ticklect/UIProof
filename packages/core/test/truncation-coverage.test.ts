@@ -1,5 +1,6 @@
 import {
   availableObservation,
+  unavailableObservation,
   type ActionOutcome,
   type ActionResult,
   type Capability,
@@ -11,7 +12,7 @@ import {
 } from "@tvdoctor/protocol";
 import { describe, expect, it } from "vitest";
 
-import { createNavigationFocusGraphV2, explore } from "../src/index.js";
+import { createNavigationFocusGraph, createNavigationFocusGraphV2, explore } from "../src/index.js";
 import { computeSnapshotFingerprint } from "../src/fingerprint.js";
 
 type Focus = "A" | "B";
@@ -137,6 +138,57 @@ describe("driver-truncated UI-tree coverage", () => {
     expect(result.termination).toMatchObject({ reason: "queue-exhausted", complete: false });
     expect(result.termination.detail).toContain("captured-nodes");
     expect(result.graph.actions.length).toBeGreaterThan(0);
+  });
+
+
+  it("retains verified focus edges but not complete coverage when Android truncates a later hierarchy", async () => {
+    const driver = new CoverageDriver();
+    const observe = driver.snapshot.bind(driver);
+    driver.snapshot = async () => {
+      const observed = await observe();
+      const truncated = observed.focusedElement.status === "available" && observed.focusedElement.value?.stableId === "B";
+      return {
+        ...observed,
+        hierarchyMetadata: availableObservation({
+          targetWindowActive: true, capturedNodeCount: 3, maxNodeCount: 4_096,
+          maxDepth: truncated ? 64 : 1, truncated,
+        }),
+      } as StateSnapshot;
+    };
+
+    const result = await scan(driver);
+    expect(result.termination).toMatchObject({ reason: "queue-exhausted", complete: false });
+    expect(result.termination.detail).toMatch(/android-hierarchy.*unobserved controls may remain/iu);
+    expect(createNavigationFocusGraph(result).coverage).toBe("partial");
+    const graph = createNavigationFocusGraphV2(result);
+    expect(graph.coverage).toBe("partial");
+    expect(graph.coverageSummary.frontier).toMatchObject({
+      status: "complete", remainingFrontierEntries: 0, remainingCandidateActions: 0,
+    });
+    expect(graph.transitions).toContainEqual(expect.objectContaining({
+      action: "RIGHT", outcome: "applied", evidenceClassification: "verified-fact",
+      reproductionPath: ["RIGHT"],
+    }));
+
+    const after = result.graph.actions[0]?.afterSnapshot;
+    expect(after?.focusedElement).toMatchObject({ status: "available", value: { stableId: "B" } });
+    if (after === undefined) throw new Error("Expected the verified RIGHT observation.");
+    const bounded = computeSnapshotFingerprint(after);
+    expect(bounded.fingerprint.screen.signals).toContain("truncated");
+    expect(bounded.fingerprint.screen.confidence).toBe("medium");
+    expect(bounded.stateIdentity).toBe(computeSnapshotFingerprint(snapshot("B")).stateIdentity);
+  });
+
+  it.each([
+    ["explicitly complete", availableObservation({ targetWindowActive: true, truncated: false })],
+    ["unavailable", unavailableObservation("not observed")],
+    ["foreign window", availableObservation({ targetWindowActive: false, truncated: true })],
+  ] as const)("does not invent a structural cutoff from Android hierarchy evidence that is %s", async (_, metadata) => {
+    const driver = new CoverageDriver();
+    const observe = driver.snapshot.bind(driver);
+    driver.snapshot = async () => ({ ...await observe(), hierarchyMetadata: metadata });
+    const result = await scan(driver);
+    expect(result.termination).toEqual({ reason: "queue-exhausted", complete: true });
   });
 
   it("does not treat text-only clipping as proof of omitted navigable controls", async () => {

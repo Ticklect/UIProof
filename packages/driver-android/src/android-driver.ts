@@ -890,14 +890,19 @@ export class AndroidTvDriver implements TVDoctorDriver {
       this.#lastWindowIdentity = windowIdentity;
       this.#windowGeneration += 1;
     }
+    const hierarchyTruncated = state.nodeCount >= 4_096 || state.maxDepth >= 64;
     return {
       capturedAt: new Date(state.timestampMs).toISOString(), location: availableObservation(location),
-      focusedElement: availableObservation(!targetOwned || state.focused === null ? null : {
-        ...(state.focused.stableId === null ? {} : { stableId: state.focused.stableId }),
-        ...(state.focused.role === null ? {} : { role: state.focused.role }),
-        ...(state.focused.name === null ? {} : { name: state.focused.name }),
-        ...(state.focused.bounds === null ? {} : { bounds: state.focused.bounds }),
-      }),
+      // Input focus is collected inside the same bounded observer tree walk.
+      // An absent focus in the retained prefix does not establish focus loss.
+      focusedElement: targetOwned && hierarchyTruncated && state.focused === null
+        ? unavailableObservation("Input focus was not observed within the truncated Android hierarchy.")
+        : availableObservation(!targetOwned || state.focused === null ? null : {
+          ...(state.focused.stableId === null ? {} : { stableId: state.focused.stableId }),
+          ...(state.focused.role === null ? {} : { role: state.focused.role }),
+          ...(state.focused.name === null ? {} : { name: state.focused.name }),
+          ...(state.focused.bounds === null ? {} : { bounds: state.focused.bounds }),
+        }),
       uiTree: availableObservation(tree),
       device: this.#deviceMetadata === null
         ? unavailableObservation("Android device metadata has not been collected.") : availableObservation(this.#deviceMetadata),
@@ -908,7 +913,7 @@ export class AndroidTvDriver implements TVDoctorDriver {
         capturedNodeCount: targetOwned ? state.nodeCount : 0,
         maxNodeCount: 4_096,
         maxDepth: state.maxDepth,
-        truncated: state.nodeCount >= 4_096 || state.maxDepth >= 64,
+        truncated: hierarchyTruncated,
       }),
       restorationContext: {
         platform: this.#platform,

@@ -1419,6 +1419,53 @@ describe("Android V2 observer-backed driver", () => {
     await driver.close();
   });
 
+
+  it.each([
+    { label: "capped with observed focus", maxDepth: 64, noFocus: false, expected: {
+      status: "available", value: { stableId: NODE.stableId },
+    } },
+    { label: "capped with no focus in the retained tree", maxDepth: 64, noFocus: true, expected: {
+      status: "unavailable", reason: expect.stringMatching(/truncat/iu) as unknown,
+    } },
+    { label: "uncapped with explicitly absent focus", maxDepth: 0, noFocus: true, expected: {
+      status: "available", value: null,
+    } },
+  ])("distinguishes $label after input and in a fresh snapshot", async ({ maxDepth, noFocus, expected }) => {
+    const observer = new class extends FakeObserver {
+      override async request(request: ObserverRequestPayload): Promise<ObserverResponse> {
+        const response = await super.request(request);
+        const received = response.state;
+        if (received === undefined || this.currentSequence === 1) return response;
+        return {
+          ...response,
+          state: {
+            ...received,
+            maxDepth,
+            focused: noFocus ? null : received.focused,
+            ...(!noFocus || received.nodes === undefined ? {} : {
+              nodes: received.nodes.map((node) => ({ ...node, focused: false })),
+            }),
+          },
+        };
+      }
+    }();
+    const driver = createDriver(new FakeExecutor(), observer);
+    try {
+      await driver.launch({ id: "org.example.tv", launchUri: ".MainActivity" });
+      const action = await driver.press("RIGHT");
+      expect(action.outcome).toBe("applied");
+      expect(action.postActionSnapshot?.focusedElement).toMatchObject(expected);
+      const fresh = await driver.snapshot();
+      expect(fresh.focusedElement).toMatchObject(expected);
+      expect(fresh.hierarchyMetadata).toMatchObject({
+        status: "available", value: { targetWindowActive: true, truncated: maxDepth === 64 },
+      });
+      expect(fresh.uiTree.status).toBe("available");
+    } finally {
+      await driver.close();
+    }
+  });
+
   it("marks canonical hierarchy evidence truncated when an observer bound is reached", async () => {
     const driver = createDriver(new FakeExecutor(), new DepthBoundObserver());
     await driver.launch({ id: "org.example.tv", launchUri: ".MainActivity" });
